@@ -9,6 +9,10 @@ Rough order, not a promise. Items further down are further away.
 - Signed online OTA, daily update check with privacy-friendly install counting (no IDs)
 - microSD logging (optional)
 - BME280 driver
+- Headless profile for any ESP32 board: no display, I2C pins set in the
+  config, LED/LDR optional, setup over serial (installer) or AP
+- More CYD-style boards: table of display controller, SPI and touch pins,
+  backlight, LED, I2C connector per board, selected at install time
 - ESP32-S3 board profile (larger displays)
 
 ## Later

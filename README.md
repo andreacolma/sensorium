@@ -33,6 +33,44 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 
 Coming next: BME280, MQTT with Home Assistant discovery, WebSocket live data, signed OTA updates, microSD logging, more boards.
 
+## What people use it for
+
+Sensorium is for when you only need to **observe**: measure, log, chart,
+understand. It does not switch anything on or off.
+
+- **Plants**: cacti and succulents in winter, greenhouses, cold frames, seed
+  starting, grow tents.
+- **Cellars and basements**: humidity creeping up, mould risk, the wine
+  cellar, things stored downstairs.
+- **Curing and drying**: cured meats and cheese, wood, resin, paint and
+  varnish in the workshop (dew point vs. surface temperature).
+- **Animals**: terrariums, vivariums, egg incubators, beehives, the chicken
+  coop in winter.
+- **Food and drink**: homebrew fermentation, sourdough proofing, fridge and
+  freezer checks with a thermocouple.
+- **Storage**: 3D-printer filament dry boxes, musical instruments, books,
+  photos and archives.
+- **Home and technical**: before/after an insulation job or new windows,
+  electrical cabinets and racks, a radiator or a heat pump flow and return
+  with thermocouples, a small solar panel with the INA219.
+- **Troubleshooting**: put it there for a few days and look at the chart.
+  Sensorium was born this way, to find out why a polyurethane resin made
+  bubbles.
+
+## Hardware support
+
+- **ESP32-2432S028R (CYD 2.8")**, both versions: the original with micro-USB
+  (ILI9341) and the newer one with micro-USB **and** USB-C (usually ST7789,
+  inverted colours). The display controller is detected at runtime, and the
+  installer checks colours and orientation with you. On the dual-USB version
+  both ports go to the same USB-serial chip as far as we know; use whichever
+  your cable fits.
+- **Other ESP32 boards (headless)**: planned. Same firmware, no display,
+  configurable I²C pins, set up over serial or Wi-Fi.
+- **Other boards with an ESP32 and a display**: added one by one, once the
+  display controller and the pin mapping are known. Board reports are welcome:
+  open an issue with the `@HW` line from the installer.
+
 ## Is Sensorium the right tool for you?
 
 An honest comparison with well-known open-source firmwares, so you can tell
