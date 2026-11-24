@@ -78,7 +78,16 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 </details>
 <h3 data-t="i2c">I2C bus</h3><div class="row">
 <div><label data-t="i2c_khz">Speed (kHz)</label><input id="c_i2c_khz" type="number" min="10" max="400"></div>
-<div><label data-t="i2c_swap">Swap SDA/SCL</label><input id="c_i2c_swap" type="checkbox"></div></div>
+<div><label data-t="i2c_swap">Swap SDA/SCL</label><input id="c_i2c_swap" type="checkbox"></div>
+<div><label data-t="pwr_pin">Sensor power from GPIO</label><select id="c_pwr_pin"><option value="-1" data-t="none">none</option><option value="4">GPIO4 (LED R)</option><option value="16">GPIO16 (LED G)</option><option value="17">GPIO17 (LED B)</option><option value="1">GPIO1 (TX: serial off)</option></select></div>
+<div><label data-t="pwr_high">Sensors on when pin is high</label><input id="c_pwr_high" type="checkbox"></div>
+<div><label data-t="pwr_off">Power-off time (ms)</label><input id="c_pwr_off_ms" type="number" min="100" max="10000"></div></div>
+<p class="mut" data-t="pwr_note">With a power pin, a sensor that stays stuck is switched off and on automatically (at most once a minute). A GPIO can supply a few mA: enough for most I2C sensor boards.</p>
+<button class="b s" onclick="pwrCycle()" data-t="pwr_now">Power-cycle sensors now</button>
+<h3 data-t="watchdog">Watchdog</h3><div class="row">
+<div><label data-t="wd_on">Restart automatically</label><input id="c_wd_on" type="checkbox"></div>
+<div><label data-t="wd_data">…if no sensor data for (min)</label><input id="c_wd_data" type="number" min="1" max="1440"></div>
+<div><label data-t="wd_wifi">…if WiFi down for (min, 0 = never)</label><input id="c_wd_wifi" type="number" min="0" max="1440"></div></div>
 <button class="b" onclick="saveCfg()" data-t="save">Save</button>
 
 <h3 data-t="sensors">Sensors</h3><div id="sensl" class="mut"></div>
@@ -120,7 +129,7 @@ async function poll(){try{const r=await fetch('/api/v1/state');st=await r.json()
  if(!st.time_ok){fetch('/api/v1/time?e='+Math.floor(Date.now()/1000),{method:'POST'})}
  const d=new Date(st.time*1000);$('clock').textContent=st.time_ok?d.toLocaleString():t('no_time','time not set');
  const g=$('cards');if(!st.ch.length){$('dashmsg').textContent=t('no_sensors','No sensors configured. Go to Settings and scan the bus.')}else $('dashmsg').textContent='';
- g.innerHTML=st.ch.map(c=>`<div class="card st${c.st}"><div class="n">${c.name}</div><span class="v">${fmt(c)}</span><span class="u">${c.unit}</span></div>`).join('');
+ g.innerHTML=st.ch.map(c=>`<div class="card st${c.st}"><div class="n">${c.name}</div><span class="v">${fmt(c)}</span><span class="u">${c.unit}</span>${c.ss&&c.ss!=='ok'?`<div class="n" style="color:var(--${c.ss==='missing'?'al':'warn'})">${t('ss_'+c.ss,c.ss==='missing'?'sensor not responding':'sensor error')}</div>`:''}</div>`).join('');
  const s=$('chsel');if(s.options.length!=st.ch.filter(c=>c.log).length){s.innerHTML=st.ch.filter(c=>c.log).map(c=>`<option value="${c.id}">${c.name} [${c.unit}]</option>`).join('')}
 }catch(e){}}
 async function loadChart(){const id=$('chsel').value;if(!id)return;const r=await fetch('/api/v1/history?ch='+id);if(!r.ok)return;const h=await r.json();draw(h)}
@@ -141,8 +150,8 @@ async function login(){auth='Basic '+btoa('admin:'+$('pw').value);const r=await 
 async function openSet(){if(!auth){showLogin(true);return}try{const r=await api('/api/v1/config');cfg=await r.json();showLogin(false);fill()}catch(e){}}
 function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$('c_log_s').value=cfg.log_s;$('c_tz').value=cfg.tz;$('c_ntp').value=cfg.ntp;
  $('c_ssid').value=cfg.wifi.ssid;$('c_ap_only').checked=cfg.wifi.ap_only;$('c_page_s').value=cfg.display.page_s;$('c_bright').value=cfg.display.bright;$('c_deg').value=((cfg.display.rot-1)&3)*90;$('c_mirror').checked=!!(cfg.display.rot&4);$('tmsg').textContent=cfg.touch.ok?'':t('touch_needed','Touch is not calibrated for this rotation.');fillTheme();
- $('c_i2c_khz').value=cfg.i2c.khz;$('c_i2c_swap').checked=cfg.i2c.swap;
- $('sensl').innerHTML=cfg.sensors.length?cfg.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)}`).join('<br>'):t('none','none');
+ $('c_i2c_khz').value=cfg.i2c.khz;$('c_i2c_swap').checked=cfg.i2c.swap;$('c_pwr_pin').value=cfg.i2c.pwr_pin;$('c_pwr_high').checked=cfg.i2c.pwr_high;$('c_pwr_off_ms').value=cfg.i2c.pwr_off_ms;$('c_wd_on').checked=cfg.wd.on;$('c_wd_data').value=cfg.wd.data_min;$('c_wd_wifi').value=cfg.wd.wifi_min;
+ $('sensl').innerHTML=cfg.sensors.length?cfg.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)}`).join('<br>'):t('none','none');fetch('/api/v1/hw').then(r=>r.json()).then(h=>{$('sensl').innerHTML=h.sensors.length?h.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)} · <b style="color:var(--${s.state==='ok'?'ok':s.state==='missing'?'al':'warn'})">${t('ss_'+s.state,s.state)}</b> · ${s.reads} ${t('reads','reads')}, ${s.errors} ${t('errors','errors')}, ${s.recoveries} ${t('recoveries','recoveries')}`).join('<br>')+`<br><span class="mut">${t('power_cycles','Power cycles')}: ${h.i2c.power_cycles} · ${t('bus_recoveries','Bus recoveries')}: ${h.i2c.recoveries}</span>`:t('none','none')})
  const ids=(st&&st.ch)||[];const nv=v=>v===null||v===undefined?'':v;
  $('cht').innerHTML=`<tr><th>${t('channel','Channel')}</th><th>${t('name','Name')}</th><th>${t('gain','Gain')}</th><th>${t('offset','Offset')}</th><th>${t('warn_lo','Warn <')}</th><th>${t('warn_hi','Warn >')}</th><th>${t('al_lo','Alarm <')}</th><th>${t('al_hi','Alarm >')}</th><th>Log</th></tr>`+
  ids.map(c=>{const o=cfg.ch[c.id]||{};return `<tr data-id="${c.id}"><td class="mut">${c.id}</td><td><input value="${nv(o.name)}" placeholder="${c.name}"></td><td><input value="${nv(o.cal_g??1)}"></td><td><input value="${nv(o.cal_o??0)}"></td>
@@ -151,7 +160,7 @@ function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$(
 async function post(u,b){const r=await api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
 async function saveCfg(){const b={name:$('c_name').value,sample_s:+$('c_sample_s').value,log_s:+$('c_log_s').value,tz:$('c_tz').value,ntp:$('c_ntp').value,
  wifi:{ssid:$('c_ssid').value,ap_only:$('c_ap_only').checked},display:{page_s:+$('c_page_s').value,bright:+$('c_bright').value,rot:(((+$('c_deg').value/90)+1)&3)|($('c_mirror').checked?4:0)},theme:palChanged()?'custom':$('c_theme').value,pal:curPal(),
- i2c:{khz:+$('c_i2c_khz').value,swap:$('c_i2c_swap').checked}};if($('c_pass').value)b.wifi.pass=$('c_pass').value;
+ i2c:{khz:+$('c_i2c_khz').value,swap:$('c_i2c_swap').checked,pwr_pin:+$('c_pwr_pin').value,pwr_high:$('c_pwr_high').checked,pwr_off_ms:+$('c_pwr_off_ms').value},wd:{on:$('c_wd_on').checked,data_min:+$('c_wd_data').value,wifi_min:+$('c_wd_wifi').value}};if($('c_pass').value)b.wifi.pass=$('c_pass').value;
  const r=await post('/api/v1/config',b);await loadTheme();document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now());msg(r.reboot?t('saved_reboot','Saved. Reboot to apply network or bus changes.'):t('saved','Saved.'))}
 async function saveCh(){const ch={};const num=v=>v.trim()===''?null:parseFloat(v);
  document.querySelectorAll('#cht tr[data-id]').forEach(r=>{const i=r.querySelectorAll('input');ch[r.dataset.id]={name:i[0].value,cal_g:num(i[1].value)??1,cal_o:num(i[2].value)??0,
@@ -178,6 +187,7 @@ function drawPal(p){$('palg').innerHTML=PK.map(k=>`<div><label>${t('pal_'+k,k)}<
  document.querySelectorAll('#palg input').forEach(i=>i.oninput=()=>{palDirty=true;applyPal(curPal())})}
 function curPal(){const o={};document.querySelectorAll('#palg input').forEach(i=>o[i.dataset.k]=i.value);return o}
 function palChanged(){return palDirty||$('c_theme').value==='custom'}
+async function pwrCycle(){const r=await api('/api/v1/sensors/power',{method:'POST'});msg(r.ok?t('pwr_done','Sensors switched off and on.'):t('pwr_none','No power pin configured.'))}
 async function touchCal(){await api('/api/v1/touch/calibrate',{method:'POST'});msg(t('touch_go','Touch the four targets on the display.'))}
 async function upLogo(){const f=$('lgfile').files[0];if(!f)return;const fd=new FormData();fd.append('logo',f,f.name);const r=await api('/api/v1/logo',{method:'POST',body:fd});
  if(r.ok){document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now());msg(t('saved','Saved.'))}else msg(t('logo_bad','Logo refused: SVG or PNG, max 32 KB.'))}

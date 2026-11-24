@@ -47,15 +47,23 @@ struct Channel {
   ChannelCfg* cc;
 };
 
+// stato di un sensore: risponde e da' dati validi / risponde ma i dati sono errati / non risponde all'indirizzo
+enum SensorState : uint8_t { SS_OK = 0, SS_ERROR = 1, SS_MISSING = 2 };
+
 struct Sensor {
   const DriverInfo* info;
   SensorDriver* drv;
   uint8_t addr;
   bool ok;
+  SensorState state;
   uint8_t failStreak;
-  uint32_t errors, reads;
+  uint32_t errors, reads, recoveries;
+  uint32_t lastOkMs;
   int8_t firstCh; uint8_t nCh;
 };
+
+extern uint32_t sensorsLastGoodMs;   // ultimo campione valido di un sensore qualsiasi (per il watchdog)
+const char* sensorStateName(SensorState s);
 
 extern Sensor  sensors[MAX_SENSORS];
 extern uint8_t nSensorsRt;
@@ -69,5 +77,6 @@ void sensorsBuild();            // crea driver e canali da cfg.sensors
 void sensorsSample();           // legge tutti i sensori, applica calibrazione, soglie, canali calcolati
 void sensorsToJson(JsonArray arr, bool withValues);
 void channelsToJson(JsonArray arr);
-String channelsSignature();     // elenco degli id loggati, per capire se cambia il formato del log
+String channelsSignature();
+bool sensorsPowerCycleNow();    // spegnimento e riaccensione manuale (web, seriale)     // elenco degli id loggati, per capire se cambia il formato del log
 float dewPoint(float t, float rh);

@@ -3,6 +3,40 @@
 #include "config.h"
 
 uint32_t i2cRecoveries = 0;
+uint32_t i2cPowerCycles = 0;
+
+static void pwrSet(bool on) { digitalWrite(cfg.pwr_pin, (on == cfg.pwr_high) ? HIGH : LOW); }
+
+void i2cPowerInit() {
+  if (cfg.pwr_pin < 0) return;
+  if (cfg.pwr_pin == 1) { Serial.flush(); Serial.end(); }     // TX usato come alimentazione: niente seriale
+  pinMode(cfg.pwr_pin, OUTPUT);
+  pwrSet(true);
+  delay(30);                                                    // tempo di avvio dei sensori
+}
+
+bool i2cPowerCycle() {
+  if (cfg.pwr_pin < 0) return false;
+  int sda = i2cSda(), scl = i2cScl();
+  Wire.end();
+  // SDA e SCL basse durante lo spegnimento: altrimenti i pull-up tengono il sensore semi-alimentato
+  pinMode(sda, OUTPUT); digitalWrite(sda, LOW);
+  pinMode(scl, OUTPUT); digitalWrite(scl, LOW);
+  pwrSet(false);
+  uint32_t t0 = millis();
+  while (millis() - t0 < cfg.pwr_off_ms) { feedLoopWDT(); delay(20); }
+  pinMode(sda, INPUT); pinMode(scl, INPUT);
+  pwrSet(true);
+  delay(30);
+  i2cBegin();
+  i2cPowerCycles++;
+  return true;
+}
+
+bool i2cBusStuck() {
+  // a bus fermo le linee devono stare alte (pull-up); se una resta bassa qualcuno la tiene
+  return digitalRead(i2cSda()) == LOW || digitalRead(i2cScl()) == LOW;
+}
 
 int i2cSda() { return cfg.i2c_swap ? board->i2c_b : board->i2c_a; }
 int i2cScl() { return cfg.i2c_swap ? board->i2c_a : board->i2c_b; }

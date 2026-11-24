@@ -5,7 +5,7 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 
 *The name is a tribute to the song "Sensorium" by Epica.*
 
-> Status: **v0.2.0**. Tested to compile with arduino-esp32 3.3.4. Hardware testing in progress.
+> Status: **v0.3.0**. Tested to compile with arduino-esp32 3.3.4. Hardware testing in progress.
 
 ## What it does
 
@@ -39,6 +39,14 @@ Use a JST 1.25 mm 4-pin cable from **CN1** to your sensor (or to a Qwiic/STEMMA 
 CN1 pin order is GND, IO22, IO27, 3.3V. Default: **SDA = IO27, SCL = IO22**. If your cable swaps them, enable *Swap SDA/SCL* in the settings.
 
 Do **not** use the pin labelled IO21 on the P3 connector for I2C: on most CYD boards it drives the display backlight.
+
+## Stuck sensors, sensor power and watchdog
+
+Every sensor is checked on each sample: *ok*, *error* (answers but the data is wrong) or *missing* (does not answer at its address). A failing sensor is recovered in steps: bus unlock (9 clocks + STOP) and driver re-init, twice; then, if a **power pin** is configured, all sensors are switched off and on (at most once a minute). SDA and SCL are held low while the power is off, so the sensors are not half-powered through the pull-ups.
+
+Power pin options on the CYD 2.8": GPIO4, 16 or 17 (the RGB LED pins: solder a wire to the LED side, that colour of the LED is then unused) or GPIO1 (TX: the serial port is then disabled). A GPIO can supply a few mA, enough for most I2C sensor boards; for more, drive a P-MOSFET.
+
+The **watchdog** (off by default) restarts the board if no sensor gives valid data for N minutes, or if the configured WiFi stays down for N minutes. It is separate from the internal hang watchdog, which is always on.
 
 ## Build from source
 

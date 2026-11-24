@@ -20,6 +20,7 @@
 #include "src/netmgr.h"
 #include "src/web.h"
 #include "src/serialproto.h"
+#include "src/watchdog.h"
 #include <esp_task_wdt.h>
 
 static uint32_t lastSample = 0;
@@ -33,6 +34,8 @@ void setup() {
 
   boardBegin();
   configBegin();
+  i2cPowerInit();                         // alimentazione dei sensori, se affidata a un GPIO
+  wdBegin();
   i18nBegin();
   displayBegin();
   displaySplash();
@@ -85,6 +88,7 @@ void loop() {
     if (now % HIST_BUCKET == 0) uiNotifyGraph();
   }
   uiLoop();
+  wdLoop();
 
   // calibrazione del touch: richiesta dalla pagina web, oppure tenendo premuto BOOT per 3 s
   static uint32_t bootDown = 0;

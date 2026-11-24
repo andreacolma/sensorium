@@ -1,5 +1,6 @@
 #include "config.h"
 #include "version.h"
+#include "board.h"
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <WiFi.h>
@@ -60,6 +61,9 @@ void configToJson(JsonDocument& doc, bool secrets) {
   doc["ntp"] = cfg.ntp; doc["tz"] = cfg.tz;
   JsonObject i = doc["i2c"].to<JsonObject>();
   i["swap"] = cfg.i2c_swap; i["khz"] = cfg.i2c_khz;
+  i["pwr_pin"] = cfg.pwr_pin; i["pwr_high"] = cfg.pwr_high; i["pwr_off_ms"] = cfg.pwr_off_ms;
+  JsonObject wd = doc["wd"].to<JsonObject>();
+  wd["on"] = cfg.wd.on; wd["data_min"] = cfg.wd.data_min; wd["wifi_min"] = cfg.wd.wifi_min;
   doc["sample_s"] = cfg.sample_s; doc["log_s"] = cfg.log_s;
   JsonObject d = doc["display"].to<JsonObject>();
   d["ctrl"] = cfg.disp.ctrl; d["inv"] = cfg.disp.inv; d["bgr"] = cfg.disp.bgr; d["rot"] = cfg.disp.rot;
@@ -105,6 +109,12 @@ bool configFromJson(JsonVariantConst j) {
   if (!i.isNull()) {
     if (i["swap"].is<bool>()) { cfg.i2c_swap = i["swap"]; reboot = true; }
     if (i["khz"].is<int>()) cfg.i2c_khz = constrain(i["khz"].as<int>(), 10, 400);
+    if (i["pwr_pin"].is<int>()) {
+      int p = i["pwr_pin"];
+      if (p < 0 || boardPowerPinAllowed(p)) { if (p != cfg.pwr_pin) reboot = true; cfg.pwr_pin = p < 0 ? -1 : p; }
+    }
+    if (i["pwr_high"].is<bool>()) cfg.pwr_high = i["pwr_high"];
+    if (i["pwr_off_ms"].is<int>()) cfg.pwr_off_ms = constrain(i["pwr_off_ms"].as<int>(), 100, 10000);
   }
   if (j["sample_s"].is<int>()) cfg.sample_s = constrain(j["sample_s"].as<int>(), 1, 3600);
   if (j["log_s"].is<int>()) cfg.log_s = constrain(j["log_s"].as<int>(), 1, 86400);
@@ -142,6 +152,12 @@ bool configFromJson(JsonVariantConst j) {
     }
   }
   if (j["sensors_auto"].is<bool>()) cfg.sensors_auto = j["sensors_auto"];
+  JsonVariantConst wd = j["wd"];
+  if (!wd.isNull()) {
+    if (wd["on"].is<bool>()) cfg.wd.on = wd["on"];
+    if (wd["data_min"].is<int>()) cfg.wd.data_min = constrain(wd["data_min"].as<int>(), 1, 1440);
+    if (wd["wifi_min"].is<int>()) cfg.wd.wifi_min = constrain(wd["wifi_min"].as<int>(), 0, 1440);
+  }
   if (j["sensors"].is<JsonArrayConst>()) {
     cfg.nSensors = 0;
     for (JsonVariantConst s : j["sensors"].as<JsonArrayConst>()) {

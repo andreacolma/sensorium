@@ -13,6 +13,10 @@ static const ChannelDef CALC_P    = { "p", "Power", "W", 3 };
 static const ChannelDef CALC_E    = { "e", "Energy", "Wh", 3 };
 
 static double energyWh[MAX_SENSORS];
+uint32_t sensorsLastGoodMs = 0;
+static uint32_t lastPowerCycleMs = 0;
+
+const char* sensorStateName(SensorState s) { return s == SS_OK ? "ok" : s == SS_ERROR ? "error" : "missing"; }
 static uint32_t lastSampleMs = 0;
 
 float dewPoint(float t, float rh) {
@@ -75,7 +79,8 @@ void sensorsBuild() {
     s.info = di; s.addr = cfg.sensors[i].addr;
     s.drv = di->create(s.addr);
     s.ok = s.drv->begin();
-    s.failStreak = 0; s.errors = 0; s.reads = 0;
+    s.failStreak = 0; s.errors = 0; s.reads = 0; s.recoveries = 0; s.lastOkMs = millis();
+    s.state = s.ok ? SS_OK : (i2cPresent(s.addr) ? SS_ERROR : SS_MISSING);
     s.firstCh = nChannels; s.nCh = 0;
     energyWh[nSensorsRt] = 0;
     for (uint8_t k = 0; k < s.drv->nChannels(); k++) addChannel(nSensorsRt, s.drv->channel(k));
@@ -98,7 +103,9 @@ void sensorsSample() {
   uint32_t now = millis();
   float dtH = lastSampleMs ? (now - lastSampleMs) / 3600000.0f : 0;
   lastSampleMs = now;
-  bool recovered = false;
+  bool recovered = false, needPower = false;
+  // bus bloccato a riposo (una linea tenuta bassa): sblocco prima di leggere
+  if (nSensorsRt && i2cBusStuck()) { i2cRecover(); recovered = true; }
   for (int s = 0; s < nSensorsRt; s++) {
     Sensor& se = sensors[s];
     float raw[8];
@@ -107,14 +114,23 @@ void sensorsSample() {
     bool ok = se.drv->read(raw);
     if (!ok) {
       se.errors++;
-      if (++se.failStreak >= 3) {
-        // sensore bloccato: sblocca il bus (una volta per ciclo) e reinizializza il driver
+      se.failStreak++;
+      // presenza: il sensore risponde al suo indirizzo? (distingue "dati errati" da "sparito o bloccato")
+      se.state = i2cPresent(se.addr) ? SS_ERROR : SS_MISSING;
+      if (se.failStreak == 3 || se.failStreak == 6) {
+        // primo e secondo tentativo: sblocca il bus (una volta per ciclo) e reinizializza il driver
         if (!recovered) { i2cRecover(); recovered = true; }
         se.drv->begin();
+        se.recoveries++;
+      } else if (se.failStreak >= 9) {
+        // non basta: se c'e' un pin di alimentazione, spegni e riaccendi i sensori (al massimo ogni 60 s)
+        needPower = true;
         se.failStreak = 0;
       }
       se.ok = false;
-    } else { se.ok = true; se.failStreak = 0; }
+    } else {
+      se.ok = true; se.failStreak = 0; se.state = SS_OK; se.lastOkMs = millis(); sensorsLastGoodMs = millis();
+    }
 
     uint8_t nd = se.drv->nChannels();
     for (uint8_t k = 0; k < se.nCh; k++) {
@@ -143,6 +159,17 @@ void sensorsSample() {
       c.state = evalState(c);
     }
   }
+  if (needPower && millis() - lastPowerCycleMs > 60000 && i2cPowerCycle()) {
+    lastPowerCycleMs = millis();
+    for (int s = 0; s < nSensorsRt; s++) sensors[s].drv->begin();
+  }
+}
+
+bool sensorsPowerCycleNow() {
+  if (!i2cPowerCycle()) return false;
+  lastPowerCycleMs = millis();
+  for (int s = 0; s < nSensorsRt; s++) { sensors[s].drv->begin(); sensors[s].failStreak = 0; }
+  return true;
 }
 
 void sensorsToJson(JsonArray arr, bool withValues) {
@@ -151,7 +178,10 @@ void sensorsToJson(JsonArray arr, bool withValues) {
     o["model"] = sensors[s].info->model;
     o["addr"] = sensors[s].addr;
     o["ok"] = sensors[s].ok;
+    o["state"] = sensorStateName(sensors[s].state);
     o["errors"] = sensors[s].errors;
+    o["reads"] = sensors[s].reads;
+    o["recoveries"] = sensors[s].recoveries;
     if (withValues) {
       JsonArray ch = o["ch"].to<JsonArray>();
       for (int k = 0; k < sensors[s].nCh; k++) ch.add(channels[sensors[s].firstCh + k].id);
@@ -166,6 +196,7 @@ void channelsToJson(JsonArray arr) {
     o["id"] = c.id; o["name"] = c.name; o["unit"] = c.unit; o["dec"] = c.decimals;
     if (c.valid) o["v"] = serialized(String(c.value, (unsigned int)c.decimals)); else o["v"] = nullptr;
     o["st"] = (int)c.state;
+    o["ss"] = sensorStateName(sensors[c.sensor].state);
     o["log"] = c.cc ? c.cc->log : true;
   }
 }

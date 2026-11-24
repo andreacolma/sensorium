@@ -324,8 +324,15 @@ static void drawTile(int idx, int x, int y, int w, int h) {
   lcd.setTextDatum(bottom_left);
   lcd.drawString(v, x + 8, y + h - 8);
   int vw = lcd.textWidth(v);
-  lcd.setFont(&fonts::Font2); lcd.setTextColor(C_MUTED, C_SURF);
-  lcd.drawString(c.unit, x + 12 + vw, y + h - 12);
+  lcd.setFont(&fonts::Font2);
+  SensorState ss = sensors[c.sensor].state;
+  if (!c.valid && ss != SS_OK) {
+    lcd.setTextColor(ss == SS_MISSING ? TFT_RED : TFT_YELLOW, C_SURF);
+    lcd.drawString(T(ss == SS_MISSING ? "sensor_missing" : "sensor_error"), x + 12 + vw, y + h - 12);
+  } else {
+    lcd.setTextColor(C_MUTED, C_SURF);
+    lcd.drawString(c.unit, x + 12 + vw, y + h - 12);
+  }
 }
 
 static void drawValues(uint8_t page, bool full) {

@@ -24,7 +24,9 @@
     "test_pattern": "Test display",
     "min": "min",
     "max": "max",
-    "wizard": "Configurazione guidata"
+    "wizard": "Configurazione guidata",
+    "sensor_missing": "assente",
+    "sensor_error": "errore"
   },
   "web": {
     "nav_dash": "Valori",
@@ -117,6 +119,25 @@
     "pal_ring": "Cerchio del logo",
     "pal_wave1": "Onde (inizio)",
     "pal_wave2": "Onde (fine)",
-    "pal_accent": "Accento"
+    "pal_accent": "Accento",
+    "ss_missing": "il sensore non risponde",
+    "ss_error": "errore del sensore",
+    "ss_ok": "ok",
+    "pwr_pin": "Alimentazione sensori da GPIO",
+    "pwr_high": "Sensori accesi con il pin alto",
+    "pwr_off": "Tempo di spegnimento (ms)",
+    "pwr_note": "Con un pin di alimentazione, un sensore che resta bloccato viene spento e riacceso automaticamente (al massimo una volta al minuto). Un GPIO fornisce pochi mA: bastano per la maggior parte delle schede sensore I2C.",
+    "pwr_now": "Spegni e riaccendi i sensori ora",
+    "watchdog": "Watchdog",
+    "wd_on": "Riavvio automatico",
+    "wd_data": "…se nessun sensore dà dati per (min)",
+    "wd_wifi": "…se il WiFi resta giù per (min, 0 = mai)",
+    "pwr_done": "Sensori spenti e riaccesi.",
+    "pwr_none": "Nessun pin di alimentazione configurato.",
+    "reads": "letture",
+    "errors": "errori",
+    "recoveries": "recuperi",
+    "power_cycles": "Spegnimenti",
+    "bus_recoveries": "Sblocchi del bus"
   }
 }

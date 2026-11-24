@@ -27,6 +27,8 @@ static const KV EN[] = {
   {"min", "min"},
   {"max", "max"},
   {"wizard", "Guided setup"},
+  {"sensor_missing", "missing"},
+  {"sensor_error", "error"},
   {nullptr, nullptr}
 };
 

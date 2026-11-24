@@ -31,6 +31,11 @@ struct Config {
   // bus I2C
   bool i2c_swap = false;
   uint16_t i2c_khz = 50;
+  int8_t   pwr_pin = -1;          // GPIO che alimenta i sensori (-1 = non usato)
+  bool     pwr_high = true;       // true: sensori accesi con il pin alto
+  uint16_t pwr_off_ms = 1000;     // durata dello spegnimento
+  // watchdog generale (spento di default): riavvia se non arrivano dati o se il WiFi resta giu'
+  struct { bool on = false; uint16_t data_min = 10, wifi_min = 0; } wd;
   // campionamento
   uint16_t sample_s = 2;
   uint16_t log_s = 60;

@@ -9,6 +9,7 @@
 #include "i2cbus.h"
 #include "i18n.h"
 #include "theme.h"
+#include "watchdog.h"
 #include <LittleFS.h>
 #include <esp_chip_info.h>
 #include <WiFi.h>
@@ -63,6 +64,12 @@ void hwToJson(JsonDocument& doc) {
   doc["sd"] = nullptr;      // microSD: in arrivo nella v0.2
   JsonObject i = doc["i2c"].to<JsonObject>();
   i["sda"] = i2cSda(); i["scl"] = i2cScl(); i["khz"] = cfg.i2c_khz; i["recoveries"] = i2cRecoveries;
+  i["pwr_pin"] = cfg.pwr_pin; i["power_cycles"] = i2cPowerCycles;
+  if (cfg.pwr_pin >= 0) i["pwr_note"] = boardPowerPinNote(cfg.pwr_pin);
+  JsonObject w = doc["wd"].to<JsonObject>();
+  w["on"] = cfg.wd.on; w["last"] = wdLastReason();
+  doc["reset"] = resetReasonName();
+  doc["uptime"] = millis() / 1000;
   sensorsToJson(doc["sensors"].to<JsonArray>(), false);
   JsonObject n = doc["net"].to<JsonObject>();
   n["mode"] = netConnected() ? "sta" : (netIsAP() ? "ap" : "off");
@@ -178,6 +185,7 @@ static void handle(JsonDocument& in) {
     protoEvt(d);
     return;
   }
+  if (!strcmp(cmd, "sensor_power")) { ack(cmd, sensorsPowerCycleNow(), cfg.pwr_pin < 0 ? "no power pin configured" : nullptr); return; }
   if (!strcmp(cmd, "touch_cal")) { ack(cmd, touchCalibrateOnDevice()); return; }
   if (!strcmp(cmd, "theme_get")) {
     JsonDocument d; d["evt"] = "theme"; themeToJson(d["theme"].to<JsonObject>());

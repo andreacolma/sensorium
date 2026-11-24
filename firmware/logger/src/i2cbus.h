@@ -17,3 +17,7 @@ uint8_t crc8Sensirion(const uint8_t* d, size_t n);
 int  i2cSda();
 int  i2cScl();
 extern uint32_t i2cRecoveries;
+extern uint32_t i2cPowerCycles;
+void i2cPowerInit();             // accende i sensori (se e' configurato un pin) prima del primo uso del bus
+bool i2cPowerCycle();            // spegne e riaccende i sensori; false se non c'e' un pin configurato
+bool i2cBusStuck();              // SDA o SCL tenute basse a riposo

@@ -16,7 +16,9 @@ const BoardProfile BOARD_CYD28 = {
 const BoardProfile* board = &BOARD_CYD28;
 
 void boardBegin() {
-  pinMode(board->led_r, OUTPUT); pinMode(board->led_g, OUTPUT); pinMode(board->led_b, OUTPUT);
+  if (cfg.pwr_pin != board->led_r) pinMode(board->led_r, OUTPUT);
+  if (cfg.pwr_pin != board->led_g) pinMode(board->led_g, OUTPUT);
+  if (cfg.pwr_pin != board->led_b) pinMode(board->led_b, OUTPUT);
   ledSet(false, false, false);
   pinMode(board->tp_clk, OUTPUT); pinMode(board->tp_mosi, OUTPUT);
   pinMode(board->tp_cs, OUTPUT);  digitalWrite(board->tp_cs, HIGH);
@@ -25,10 +27,18 @@ void boardBegin() {
   pinMode(board->boot_btn, INPUT_PULLUP);
 }
 
+bool boardPowerPinAllowed(int pin) { return pin == 4 || pin == 16 || pin == 17 || pin == 1; }
+const char* boardPowerPinNote(int pin) {
+  switch (pin) {
+    case 4: return "LED R"; case 16: return "LED G"; case 17: return "LED B";
+    case 1: return "TX (serial disabled)"; default: return "";
+  }
+}
+
 void ledSet(bool r, bool g, bool b) {
-  digitalWrite(board->led_r, r ? LOW : HIGH);
-  digitalWrite(board->led_g, g ? LOW : HIGH);
-  digitalWrite(board->led_b, b ? LOW : HIGH);
+  if (cfg.pwr_pin != board->led_r) digitalWrite(board->led_r, r ? LOW : HIGH);
+  if (cfg.pwr_pin != board->led_g) digitalWrite(board->led_g, g ? LOW : HIGH);
+  if (cfg.pwr_pin != board->led_b) digitalWrite(board->led_b, b ? LOW : HIGH);
 }
 
 int ldrRead() {

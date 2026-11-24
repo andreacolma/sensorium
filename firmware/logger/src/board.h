@@ -21,6 +21,9 @@ extern const BoardProfile BOARD_CYD28;
 extern const BoardProfile* board;
 
 void boardBegin();
+// pin utilizzabili per alimentare i sensori su questa scheda (LED RGB, TX seriale)
+bool boardPowerPinAllowed(int pin);
+const char* boardPowerPinNote(int pin);
 void ledSet(bool r, bool g, bool b);
 int  ldrRead();                        // 0..4095, piu' alto = piu' luce
 

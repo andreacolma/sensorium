@@ -212,6 +212,12 @@ static void hLogoDelete() {
   LittleFS.remove("/logo.svg"); LittleFS.remove("/logo.png");
   server.send(200, "application/json", "{\"ok\":true}");
 }
+static void hSensorPower() {
+  if (!requireAuth()) return;
+  bool ok = sensorsPowerCycleNow();
+  server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"no power pin\"}");
+}
+
 static void hTouchCal() {
   if (!requireAuth()) return;
   requestTouchCal = true;
@@ -245,6 +251,7 @@ void webBegin() {
   server.on("/api/v1/logo", HTTP_POST, hLogoDone, hLogoUpload);
   server.on("/api/v1/logo", HTTP_DELETE, hLogoDelete);
   server.on("/api/v1/touch/calibrate", HTTP_POST, hTouchCal);
+  server.on("/api/v1/sensors/power", HTTP_POST, hSensorPower);
   // captive portal: qualunque altro indirizzo porta alla pagina principale
   server.onNotFound([]() {
     if (netIsAP()) { server.sendHeader("Location", "http://192.168.4.1/"); server.send(302, "text/plain", ""); }
