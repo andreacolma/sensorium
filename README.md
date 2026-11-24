@@ -47,7 +47,9 @@ Do **not** use the pin labelled IO21 on the P3 connector for I2C: on most CYD bo
 
 ## Web installer
 
-`installer/` is a static site (GitHub Pages works). It must be served over HTTPS, or from `localhost` for testing:
+Online: https://www.andreacolma.it/projects/sensorium/install/ (Chrome or Edge on a desktop computer).
+
+`installer/` is a self-contained static site: copy the whole folder to any HTTPS web server (an `.htaccess` for Apache is included). ESP Web Tools and the QR code library are bundled in `installer/vendor/`, so the page makes no third-party requests. For testing, serve it from `localhost`:
 
 ```
 cd installer && python3 -m http.server 8000   # then open http://localhost:8000

@@ -9,6 +9,6 @@ Third-party components (not included in this repository, linked at build time):
 - LovyanGFX - FreeBSD License - https://github.com/lovyan03/LovyanGFX
 - ArduinoJson - MIT License - https://github.com/bblanchon/ArduinoJson
 - arduino-esp32 - LGPL 2.1 / Apache 2.0 - https://github.com/espressif/arduino-esp32
-Web installer:
+Web installer (bundled in installer/vendor/):
 - ESP Web Tools - Apache 2.0 - https://github.com/esphome/esp-web-tools
 - qrcode-generator - MIT License - https://github.com/kazuhikoarase/qrcode-generator

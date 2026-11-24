@@ -1,0 +1,17 @@
+# Installer web di Sensorium (Apache)
+# Pagine e script sempre aggiornati; firmware (nome con la versione) in cache a lungo.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css|json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.bin$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  # Web Serial deve essere consentito su questa pagina
+  Header unset Permissions-Policy
+  Header set Permissions-Policy "serial=(self)"
+</IfModule>
+AddType application/json .json
+AddType application/octet-stream .bin
+AddType text/javascript .js .mjs
+Options -Indexes
