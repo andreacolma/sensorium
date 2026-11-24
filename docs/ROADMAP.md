@@ -17,7 +17,38 @@ Rough order, not a promise. Items further down are further away.
 
 ## Later
 
-- Battery mode (deep sleep, battery voltage measurement)
+### Battery and field use
+
+Two levels, from simple to extreme.
+
+**1. Power bank mode (CYD, display kept)**
+- Display off after a timeout, back on with a touch. Logging never stops.
+- Wi-Fi on/off switch on the display (and in the web page). With Wi-Fi off
+  the node only measures and logs.
+- Back home: switch Wi-Fi on, download the CSV.
+- Watch out: many power banks switch themselves off below a minimum load
+  (often 50-100 mA). With display and Wi-Fi off the CYD may fall under it.
+  Recommend power banks with a low-current / always-on mode, or an optional
+  "keep-alive" load pulse; to be measured.
+
+**2. Field logger (headless, on battery, no coverage)**
+- Left in a field for days: wake every 1-10 min, measure, store, deep sleep.
+  Wi-Fi off the whole time.
+- A push button wired to a GPIO (RTC-capable, ext0 wake-up) wakes the node with
+  Wi-Fi on: AP or home network, download everything, then back to sleep mode.
+- Samples buffered in RTC memory and written to flash in batches (fewer flash
+  writes, shorter wake time).
+- Timekeeping: the ESP32 internal RC clock drifts a lot during deep sleep.
+  Support an I2C RTC (DS3231, also on Qwiic/STEMMA QT boards), or a 32 kHz
+  crystal where the board has one; otherwise timestamps are corrected when
+  time comes back (NTP / browser) and flagged as estimated.
+- The CYD is not a good deep-sleep board (USB-serial chip, regulator, LEDs:
+  milliamps in sleep). For long field runs use a bare ESP32 board with a
+  low-quiescent regulator. Rough idea, to be measured: ~1 s awake every
+  10 min plus ~10-20 uA in sleep is months on a 2000 mAh cell; on a CYD the
+  same cell lasts days.
+- Battery voltage measurement (ADC divider or INA219) logged as a channel,
+  low-battery stop before the cell is damaged.
 
 ## Far future (keep in mind while designing)
 

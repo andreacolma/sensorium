@@ -53,6 +53,10 @@ understand. It does not switch anything on or off.
 - **Home and technical**: before/after an insulation job or new windows,
   electrical cabinets and racks, a radiator or a heat pump flow and return
   with thermocouples, a small solar panel with the INA219.
+- **In the field**: on a power bank for remote logging, display and Wi-Fi off
+  to save power, back on with a touch; download the data when you are home
+  (planned, see the roadmap). A battery headless version that sleeps between
+  samples and can be left days in a field with no coverage is planned too.
 - **Troubleshooting**: put it there for a few days and look at the chart.
   Sensorium was born this way, to find out why a polyurethane resin made
   bubbles.
