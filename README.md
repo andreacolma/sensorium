@@ -65,6 +65,10 @@ Online: https://www.andreacolma.it/projects/sensorium/install/ (Chrome or Edge o
 cd installer && python3 -m http.server 8000   # then open http://localhost:8000
 ```
 
+## Roadmap
+
+See [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## More info
 
 Project page, articles and updates: https://www.andreacolma.it/projects/sensorium
