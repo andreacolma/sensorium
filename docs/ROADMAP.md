@@ -78,6 +78,8 @@ Traffic estimate (to verify)
   connection per node, much lower overhead per message.
 
 To decide
+- Business model: free tier on the official relay; paid above a
+  threshold of nodes or traffic (retention, push rate, alerts by email/push).
 - Data retention on the relay (e.g. 7 days free), rate limits, abuse
   protection, account or no-account model.
 - GDPR / privacy policy for the official relay (simpler with end-to-end

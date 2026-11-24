@@ -33,6 +33,26 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 
 Coming next: BME280, MQTT with Home Assistant discovery, WebSocket live data, signed OTA updates, microSD logging, more boards.
 
+## Accuracy and intended use
+
+Sensorium is a quick, cheap "lab-grade-ish" logger: good enough to understand
+what is going on, not a certified measuring instrument.
+
+- Accuracy is the accuracy of the sensor you plug in, nothing more. Typical
+  datasheet figures: SHT3x/SHT4x about ±0.2 °C and ±2 %RH, AHT20 about
+  ±0.3 °C and ±2 %RH, thermocouples with MCP9600 about ±0.5 °C typical
+  plus the tolerance of the thermocouple itself (class 2 type K: ±2.5 °C).
+  Check the datasheet of your exact part.
+- Perfect for "how do temperature and humidity behave overnight in the
+  workshop", trends, comparisons, finding the cause of a problem within a
+  degree or half a degree.
+- Not suitable when you need traceable calibration, legal metrology,
+  certificates, or physics-experiment precision.
+- Per-channel gain/offset lets you correct against a reference, but that does
+  not turn it into a calibrated instrument.
+- Alarms are informative only. Sensorium is not a safety device: do not use it
+  to protect people, medical equipment or critical processes.
+
 ## Wiring
 
 Use a JST 1.25 mm 4-pin cable from **CN1** to your sensor (or to a Qwiic/STEMMA QT adapter).
