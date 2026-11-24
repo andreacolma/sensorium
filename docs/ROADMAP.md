@@ -40,18 +40,51 @@ Things to respect in the firmware from now on, so the app is cheap to build late
 - Read-only endpoints should be able to answer without admin login (optionally
   protected by a read token), and send CORS headers.
 
-### Remote nodes over WireGuard
+### Remote access through a relay ("Sensorium Cloud")
 
-Reach nodes on remote sites through a WireGuard tunnel (much lighter than
-OpenVPN and a good fit for a microcontroller).
+Reach a node from outside without VPN, open ports or port forwarding, in the
+spirit of TeamViewer: the node only makes outgoing connections.
 
-- Existing libraries: `WireGuard-ESP32-Arduino` (ciniml) targets arduino-esp32
-  2.x; it does not build on 3.x as is (old `tcpip_adapter` API), forks ported to
-  `esp_netif` exist. Needs evaluation, or a small port of our own.
-- Requirements: correct time before the handshake (NTP is already there), a
-  peer config (private key, peer public key, endpoint, allowed IPs, keepalive)
-  set from the web UI / installer, keys never exported in config backups.
-- RAM and flash cost to measure on the CYD (no PSRAM).
-- mDNS does not cross the tunnel: the companion app adds remote nodes by
-  tunnel IP.
-- Alternative for read-only remote data: MQTT over TLS to a broker, no VPN.
+Idea
+- The node publishes its data to a relay server at regular intervals
+  (outgoing HTTPS). The phone app reads from the relay, never from the node.
+- Default relay: andreacolma.it (free). The relay URL is a setting, so the
+  service can move, or someone can run their own relay. The public docs and
+  UI present the official relay; self-hosting is possible (Apache 2.0) but
+  not advertised.
+- Enrolment: a "Remote access" switch on the node. The node registers itself
+  with the relay using its device id and a random secret. The display / web UI
+  shows a QR code (relay URL + device id + key) to scan in the app. Option: the
+  QR is encrypted with a user password.
+- Privacy by design: values are end-to-end encrypted with a key derived from
+  the pairing secret, so the relay stores blobs it cannot read. The relay still
+  sees metadata for statistics: active devices, firmware versions, traffic,
+  last seen.
+- Remote commands later (config change, power-cycle sensors, reboot): the
+  relay queues them, the node picks them up on its next push and answers on
+  the following one. No inbound connection ever.
+
+Traffic estimate (to verify)
+- A full TLS handshake costs about 5-6 KB; the payload is small
+  (8 channels in compact JSON is about 250-300 bytes).
+- Push every 10 min with the buffered samples: 144 requests/day x ~6 KB
+  = about 0.9 MB/day, about 26 MB/month per node. TLS session resumption and
+  compact/binary payloads cut this a lot.
+- 1000 nodes: about 26 GB/month in, under 2 requests/s on average. Fine on
+  ordinary PHP/MySQL hosting.
+- Live view on demand: when the app is open the relay can ask the node
+  (on its next contact) to push faster for a few minutes.
+- Alternative transport if a VPS is available: one persistent MQTT-over-TLS
+  connection per node, much lower overhead per message.
+
+To decide
+- Data retention on the relay (e.g. 7 days free), rate limits, abuse
+  protection, account or no-account model.
+- GDPR / privacy policy for the official relay (simpler with end-to-end
+  encryption).
+
+### Remote nodes over WireGuard (dropped)
+
+Considered and set aside in favour of the relay above. Notes kept for
+reference: `WireGuard-ESP32-Arduino` targets arduino-esp32 2.x and does not
+build on 3.x as is; forks ported to `esp_netif` exist.
