@@ -57,6 +57,11 @@ understand. It does not switch anything on or off.
   to save power, back on with a touch; download the data when you are home
   (planned, see the roadmap). A battery headless version that sleeps between
   samples and can be left days in a field with no coverage is planned too.
+- **Education and research**: school and university labs, theses,
+  preliminary studies, field biology. Plants and pH in the lab, a sealed
+  logger on the sea bed or in a stream (offline: radio does not travel through
+  water, you retrieve it and download). Within the limits described in
+  "Accuracy and intended use", many studies do not need more.
 - **Troubleshooting**: put it there for a few days and look at the chart.
   Sensorium was born this way, to find out why a polyurethane resin made
   bubbles.
@@ -69,6 +74,9 @@ understand. It does not switch anything on or off.
   installer checks colours and orientation with you. On the dual-USB version
   both ports go to the same USB-serial chip as far as we know; use whichever
   your cable fits.
+- The CYD is a convenient, cheap and widely available board, **not the
+  optimal hardware** for every job (for example long battery runs: it draws
+  milliamps even in deep sleep). A dedicated Sensorium board may follow.
 - **Other ESP32 boards (headless)**: planned. Same firmware, no display,
   configurable I²C pins, set up over serial or Wi-Fi.
 - **Other boards with an ESP32 and a display**: added one by one, once the

@@ -50,6 +50,24 @@ Two levels, from simple to extreme.
 - Battery voltage measurement (ADC divider or INA219) logged as a channel,
   low-battery stop before the cell is damaged.
 
+### Research and education
+
+- CSV metadata header for traceability: node name, firmware version, sensor
+  model and address per channel, calibration gain/offset, sample and log
+  interval, time source. A file must explain itself months later.
+- Candidate drivers for water and field work: MS5837 (depth/pressure +
+  temperature, I2C), Atlas Scientific EZO circuits (pH, ORP, dissolved oxygen,
+  conductivity, I2C mode), DS18B20 waterproof probes (1-Wire, not I2C).
+- pH: temperature compensation and two/three-point calibration wizard;
+  document probe drift and biofouling in long immersions.
+- Guide: sealed enclosure, desiccant, condensation, offline retrieval.
+
+### Dedicated Sensorium board
+
+- Low-quiescent regulator, battery charger and fuel gauge, RTC with backup,
+  microSD, two or more Qwiic/STEMMA QT connectors, switched sensor power,
+  wake/Wi-Fi button. Optional small display. Fits a standard sealed enclosure.
+
 ## Far future (keep in mind while designing)
 
 ### Companion app (Android / iOS)
