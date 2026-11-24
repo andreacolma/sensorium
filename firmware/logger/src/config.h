@@ -1,0 +1,56 @@
+#pragma once
+#include <Arduino.h>
+#include <ArduinoJson.h>
+
+#define MAX_SENSORS   12
+#define MAX_CHANNELS  32
+
+struct SensorCfg { char model[12]; uint8_t addr; };
+
+struct ChannelCfg {               // personalizzazioni per canale, indicizzate per id
+  char id[24];
+  char name[24];                  // vuoto = nome predefinito del driver
+  float cal_g = 1, cal_o = 0;     // valore = grezzo * cal_g + cal_o
+  float wl = NAN, wh = NAN;       // soglie di attenzione (NaN = disattivata)
+  float al = NAN, ah = NAN;       // soglie di allarme
+  bool log = true;
+};
+
+struct Config {
+  int  v = 1;
+  char name[32] = "";
+  char lang[8] = "en";
+  // rete
+  char ssid[33] = "", pass[65] = "";
+  bool ap_only = false;
+  bool st_ip = false;
+  char ip[16] = "", gw[16] = "", mask[16] = "", dns[16] = "";
+  char ntp[48] = "pool.ntp.org";
+  char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";
+  // bus I2C
+  bool i2c_swap = false;
+  uint16_t i2c_khz = 50;
+  // campionamento
+  uint16_t sample_s = 2;
+  uint16_t log_s = 60;
+  // display
+  struct { char ctrl[10] = "auto"; uint8_t inv = 0, bgr = 0, rot = 1, page_s = 8, bright = 200; bool verified = false; } disp;
+  struct { int16_t x0 = 0, x1 = 4095, y0 = 0, y1 = 4095; bool swap = false, ok = false; } touch;
+  // sensori e canali
+  SensorCfg sensors[MAX_SENSORS]; uint8_t nSensors = 0;
+  bool sensors_auto = true;       // se true, ad ogni avvio rileva i sensori
+  ChannelCfg ch[MAX_CHANNELS]; uint8_t nCh = 0;
+  bool setup_done = false;
+};
+
+extern Config cfg;
+extern char adminPass[16];
+extern char deviceId[8];          // ultime 4 cifre esadecimali del MAC, es. "A1B2"
+
+void configBegin();               // monta LittleFS, carica config, genera password
+bool configSave();
+void configToJson(JsonDocument& doc, bool secrets);
+// unisce i campi presenti nel JSON nella configurazione; ritorna true se serve un riavvio
+bool configFromJson(JsonVariantConst j);
+ChannelCfg* chCfg(const char* id, bool create);
+void configFactoryReset();

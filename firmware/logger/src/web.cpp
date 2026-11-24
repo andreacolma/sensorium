@@ -1,0 +1,202 @@
+#include "web.h"
+#include "webui.h"
+#include "version.h"
+#include "config.h"
+#include "sensors.h"
+#include "datalog.h"
+#include "netmgr.h"
+#include "serialproto.h"
+#include "display.h"
+#include "i18n.h"
+#include <WebServer.h>
+#include <LittleFS.h>
+
+static WebServer server(80);
+static bool pendingReboot = false;
+static uint32_t rebootAt = 0;
+
+// stampa su un client in blocchi, per non tenere file interi in RAM
+class ChunkPrint : public Print {
+public:
+  size_t write(uint8_t c) override { buf[n++] = c; if (n == sizeof(buf)) flush(); return 1; }
+  size_t write(const uint8_t* b, size_t len) override { for (size_t i = 0; i < len; i++) write(b[i]); return len; }
+  void flush() { if (n) { server.sendContent((const char*)buf, n); n = 0; } }
+private:
+  uint8_t buf[1024]; size_t n = 0;
+};
+
+static void sendJson(JsonDocument& d, int code = 200) {
+  String s; serializeJson(d, s);
+  server.send(code, "application/json", s);
+}
+
+static bool requireAuth() {
+  if (server.authenticate("admin", adminPass)) return true;
+  // niente WWW-Authenticate: il login lo gestisce la pagina, senza la finestra nativa del browser
+  server.send(401, "application/json", "{\"error\":\"auth\"}");
+  return false;
+}
+
+static bool parseBody(JsonDocument& d) {
+  if (!server.hasArg("plain")) return false;
+  return deserializeJson(d, server.arg("plain")) == DeserializationError::Ok;
+}
+
+static void scheduleReboot() { pendingReboot = true; rebootAt = millis() + 800; }
+
+static void hState() {
+  JsonDocument d;
+  d["name"] = cfg.name;
+  d["time"] = (uint32_t)time(nullptr);
+  d["time_ok"] = time(nullptr) > 1700000000;
+  d["time_src"] = netTimeSource();
+  d["uptime"] = millis() / 1000;
+  d["setup_done"] = cfg.setup_done;
+  channelsToJson(d["ch"].to<JsonArray>());
+  sendJson(d);
+}
+
+static void hHw() { JsonDocument d; hwToJson(d); sendJson(d); }
+
+static void hHistory() {
+  int h = histIndexOf(server.arg("ch").c_str());
+  if (h < 0) { server.send(404, "application/json", "{\"error\":\"channel\"}"); return; }
+  static float pts[HIST_POINTS];
+  uint32_t last;
+  histGet(h, pts, last);
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "application/json", "");
+  ChunkPrint cp;
+  cp.printf("{\"bucket\":%d,\"last\":%lu,\"pts\":[", HIST_BUCKET, (unsigned long)last);
+  for (int i = 0; i < HIST_POINTS; i++) {
+    if (i) cp.print(',');
+    if (isnan(pts[i])) cp.print("null"); else cp.print(pts[i], 3);
+  }
+  cp.print("]}");
+  cp.flush();
+  server.sendContent("");
+}
+
+static void hLogCsv() {
+  bool old = server.arg("f") == "old";
+  bool excel = server.hasArg("x");
+  if (!LittleFS.exists(old ? LOG_OLD : LOG_FILE)) { server.send(404, "text/plain", "no log"); return; }
+  String fn = String("attachment; filename=\"") + cfg.name + (old ? "_archive" : "") + (excel ? "_excel" : "") + ".csv\"";
+  server.sendHeader("Content-Disposition", fn);
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "text/csv", "");
+  ChunkPrint cp;
+  logStream(cp, old, excel);
+  cp.flush();
+  server.sendContent("");
+}
+
+static void hLogClear() { if (!requireAuth()) return; logClear(); logBegin(); server.send(200, "application/json", "{\"ok\":true}"); }
+
+static void hConfigGet() {
+  if (!requireAuth()) return;
+  JsonDocument d; configToJson(d, false);
+  sendJson(d);
+}
+
+static void hConfigPost() {
+  if (!requireAuth()) return;
+  JsonDocument in;
+  if (!parseBody(in)) { server.send(400, "application/json", "{\"error\":\"json\"}"); return; }
+  bool rb = configFromJson(in.as<JsonVariantConst>());
+  bool ok = configSave();
+  if (!in["ch"].isNull() || !in["sensors"].isNull()) { sensorsBuild(); logBegin(); uiBegin(); }
+  displayApply();
+  JsonDocument d; d["ok"] = ok; d["reboot"] = rb;
+  sendJson(d);
+}
+
+static void hConfigExport() {
+  if (!requireAuth()) return;
+  JsonDocument d; configToJson(d, server.hasArg("secrets"));
+  d["_product"] = PRODUCT_NAME; d["_fw"] = FW_VERSION;
+  String s; serializeJsonPretty(d, s);
+  server.sendHeader("Content-Disposition", String("attachment; filename=\"") + cfg.name + "_config.json\"");
+  server.send(200, "application/json", s);
+}
+
+static void hScan() {
+  if (!requireAuth()) return;
+  Detected det[24];
+  int n = sensorsDetect(det, 24);
+  JsonDocument d;
+  JsonArray a = d["found"].to<JsonArray>();
+  for (int i = 0; i < n; i++) {
+    JsonObject o = a.add<JsonObject>();
+    o["addr"] = det[i].addr;
+    if (det[i].model[0]) { o["model"] = det[i].model; const DriverInfo* di = driverByModel(det[i].model); if (di) o["desc"] = di->desc; }
+    else o["model"] = nullptr;
+  }
+  sendJson(d);
+}
+
+static void hLangGet() {
+  File f = LittleFS.open("/lang.json", "r");
+  if (!f) { server.send(200, "application/json", "{\"lang\":\"en\"}"); return; }
+  server.streamFile(f, "application/json");
+  f.close();
+}
+
+static void hLangPost() {
+  if (!requireAuth()) return;
+  JsonDocument in;
+  if (!parseBody(in)) { server.send(400, "application/json", "{\"error\":\"json\"}"); return; }
+  bool ok = i18nInstall(in.as<JsonVariantConst>());
+  uiBegin();
+  server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+}
+
+static void hLangDelete() { if (!requireAuth()) return; i18nRemove(); uiBegin(); server.send(200, "application/json", "{\"ok\":true}"); }
+
+static void hTime() {
+  uint32_t e = strtoul(server.arg("e").c_str(), nullptr, 10);
+  netSetTime(e, "browser");
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void hLogin() {
+  if (!requireAuth()) return;
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void hReboot() { if (!requireAuth()) return; server.send(200, "application/json", "{\"ok\":true}"); scheduleReboot(); }
+
+static void hRoot() {
+  server.sendHeader("Content-Encoding", "identity");
+  server.send_P(200, "text/html", WEB_UI);
+}
+
+void webBegin() {
+  server.on("/", HTTP_GET, hRoot);
+  server.on("/api/v1/state", HTTP_GET, hState);
+  server.on("/api/v1/hw", HTTP_GET, hHw);
+  server.on("/api/v1/history", HTTP_GET, hHistory);
+  server.on("/api/v1/log.csv", HTTP_GET, hLogCsv);
+  server.on("/api/v1/log/clear", HTTP_POST, hLogClear);
+  server.on("/api/v1/config", HTTP_GET, hConfigGet);
+  server.on("/api/v1/config", HTTP_POST, hConfigPost);
+  server.on("/api/v1/config/export", HTTP_GET, hConfigExport);
+  server.on("/api/v1/scan", HTTP_POST, hScan);
+  server.on("/api/v1/lang", HTTP_GET, hLangGet);
+  server.on("/api/v1/lang", HTTP_POST, hLangPost);
+  server.on("/api/v1/lang", HTTP_DELETE, hLangDelete);
+  server.on("/api/v1/time", HTTP_POST, hTime);
+  server.on("/api/v1/login", HTTP_POST, hLogin);
+  server.on("/api/v1/reboot", HTTP_POST, hReboot);
+  // captive portal: qualunque altro indirizzo porta alla pagina principale
+  server.onNotFound([]() {
+    if (netIsAP()) { server.sendHeader("Location", "http://192.168.4.1/"); server.send(302, "text/plain", ""); }
+    else server.send(404, "text/plain", "not found");
+  });
+  server.begin();
+}
+
+void webLoop() {
+  server.handleClient();
+  if (pendingReboot && millis() > rebootAt) ESP.restart();
+}

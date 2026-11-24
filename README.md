@@ -1,0 +1,62 @@
+# Sensorium
+
+A multi-sensor I2C data logger for the ESP32 "Cheap Yellow Display" (CYD 2.8", ESP32-2432S028R).
+Install it from the browser, plug in your sensors, and get live values, 24 h charts and CSV exports — with or without a network.
+
+*The name is a tribute to the song "Sensorium" by Epica.*
+
+> Status: **v0.1.0, first build**. Tested to compile with arduino-esp32 3.3.4. Hardware testing in progress.
+
+## What it does
+
+- **Browser install** (Chrome/Edge, Web Serial): no IDE needed.
+- **Guided hardware check**: display (colours, orientation, controller), backlight, touch calibration, RGB LED, light sensor, I2C sensors with live values.
+- **Sensor auto-detection** on the CN1 connector (GND, IO22, IO27, 3.3V) with suggested settings.
+- **Display**: auto-rotating pages (values, 24 h charts, status); tap to change page.
+- **Logging** to internal flash: CSV with timestamps, Excel-friendly export (`;` and decimal comma).
+- **Web page** on the device: dashboard, charts, log download, settings, channel calibration and thresholds, config export/import.
+- **Works offline**: access point mode with captive portal, time taken from your phone or browser.
+- **REST API** (`/api/v1/...`) and a documented serial protocol (`docs/PROTOCOL.md`).
+- English by default; one extra language file can be loaded (Italian included).
+
+### Supported sensors (v0.1)
+
+| Family | Chips | Notes |
+|---|---|---|
+| Temperature / humidity | SHT3x, SHT4x, AHT20 | dew point and absolute humidity computed |
+| Thermocouples | MCP9600 / MCP9601 | type K, up to 8 on the same bus (0x60–0x67) |
+| Light | BH1750, VEML7700 | |
+| Voltage / current | INA219 | power and energy computed |
+| Analog | ADS1115 | 4 channels; use gain/offset to convert to your unit (pH, 4–20 mA…) |
+
+Coming next: BME280, MQTT with Home Assistant discovery, WebSocket live data, signed OTA updates, microSD logging, more boards.
+
+## Wiring
+
+Use a JST 1.25 mm 4-pin cable from **CN1** to your sensor (or to a Qwiic/STEMMA QT adapter).
+CN1 pin order is GND, IO22, IO27, 3.3V. Default: **SDA = IO27, SCL = IO22**. If your cable swaps them, enable *Swap SDA/SCL* in the settings.
+
+Do **not** use the pin labelled IO21 on the P3 connector for I2C: on most CYD boards it drives the display backlight.
+
+## Build from source
+
+- Arduino IDE 2 or arduino-cli, **esp32 core 3.3.0 or newer**
+- Libraries: **LovyanGFX** (1.2.x), **ArduinoJson** (7.x)
+- Board: *ESP32 Dev Module*. Partition scheme: choose **Minimal SPIFFS (1.9MB APP with OTA)** — it is only used for the size check; the real table is `firmware/logger/partitions.csv` (two 1.625 MB OTA slots + 640 KB LittleFS) and is applied automatically.
+- `./release.sh` builds the firmware and the merged image for the web installer.
+
+## Web installer
+
+`installer/` is a static site (GitHub Pages works). It must be served over HTTPS, or from `localhost` for testing:
+
+```
+cd installer && python3 -m http.server 8000   # then open http://localhost:8000
+```
+
+## More info
+
+Project page, articles and updates: https://www.andreacolma.it/projects/sensorium
+
+## License
+
+Apache License 2.0 — see `LICENSE` and `NOTICE`. If you redistribute this project or a derivative, keep the `NOTICE` file.

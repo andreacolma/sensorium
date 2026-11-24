@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sensorium – web installer</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+<link rel="stylesheet" href="wizard.css">
+</head>
+<body>
+<header>
+  <div class="wrap hdr">
+    <div><b>Sensorium</b> <span class="mut" id="ver"></span></div>
+    <div class="langsw"><button data-ul="en">EN</button><button data-ul="it">IT</button></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="intro">
+    <h1 data-u="title">Install and set up in a few minutes</h1>
+    <p data-u="intro">Connect the CYD 2.8" board with USB, with your I2C sensors already plugged in. Use Chrome or Edge on a desktop computer.</p>
+    <ol class="steps">
+      <li><b data-u="s1">Install the firmware</b> <span class="mut" data-u="s1d">(skip if it is already installed)</span>
+        <div class="box">
+          <esp-web-install-button manifest="manifest.json">
+            <button slot="activate" class="btn" data-u="install">Install firmware</button>
+            <span slot="unsupported" data-u="unsupported">Your browser does not support Web Serial. Use Chrome or Edge on a desktop computer.</span>
+            <span slot="not-allowed" data-u="https">This page must be opened over HTTPS.</span>
+          </esp-web-install-button>
+        </div>
+      </li>
+      <li><b data-u="s2">Guided setup and hardware check</b>
+        <div class="box"><button class="btn" id="start" data-u="start">Start guided setup</button>
+        <p class="mut" data-u="s2d">After installing, close the installer window and press the button: the board restarts and the setup begins.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section id="wiz" hidden>
+    <div class="progress" id="prog"></div>
+    <div id="step"></div>
+    <details class="log"><summary data-u="serial_log">Serial log</summary><pre id="slog"></pre></details>
+  </section>
+</main>
+
+<footer class="wrap mut">
+  <span data-u="footer">Open source project by Andrea Colma – Apache License 2.0</span>
+</footer>
+<script src="wizard.js"></script>
+</body>
+</html>

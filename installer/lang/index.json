@@ -1,0 +1,4 @@
+[
+  { "code": "en", "name": "English", "file": null },
+  { "code": "it", "name": "Italiano", "file": "lang/it.json" }
+]

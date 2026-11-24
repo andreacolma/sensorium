@@ -1,0 +1,14 @@
+Sensorium
+Copyright 2026 Andrea Colma
+
+This product includes software developed by Andrea Colma.
+Original project: https://github.com/andreacolma/sensorium
+More info: https://www.andreacolma.it/projects/sensorium
+
+Third-party components (not included in this repository, linked at build time):
+- LovyanGFX - FreeBSD License - https://github.com/lovyan03/LovyanGFX
+- ArduinoJson - MIT License - https://github.com/bblanchon/ArduinoJson
+- arduino-esp32 - LGPL 2.1 / Apache 2.0 - https://github.com/espressif/arduino-esp32
+Web installer:
+- ESP Web Tools - Apache 2.0 - https://github.com/esphome/esp-web-tools
+- qrcode-generator - MIT License - https://github.com/kazuhikoarase/qrcode-generator

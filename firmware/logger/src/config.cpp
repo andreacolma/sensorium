@@ -1,0 +1,182 @@
+#include "config.h"
+#include "version.h"
+#include <LittleFS.h>
+#include <Preferences.h>
+#include <WiFi.h>
+#include <esp_random.h>
+#include <esp_mac.h>
+
+Config cfg;
+char adminPass[16] = "";
+char deviceId[8] = "";
+
+static const char* CFG_FILE = "/config.json";
+
+static void cpy(char* dst, size_t n, const char* src) { strlcpy(dst, src ? src : "", n); }
+#define CPYF(field, val) cpy(field, sizeof(field), val)
+
+static void genPassword() {
+  Preferences p;
+  p.begin("sys", false);
+  String s = p.getString("pw", "");
+  if (s.length() < 8) {
+    // niente caratteri ambigui (0/O, 1/l/I)
+    const char* al = "abcdefghjkmnpqrstuvwxyzACDEFGHJKLMNPQRSTUVWXYZ23456789";
+    char b[11];
+    for (int i = 0; i < 10; i++) b[i] = al[esp_random() % strlen(al)];
+    b[10] = 0;
+    s = b;
+    p.putString("pw", s);
+  }
+  p.end();
+  cpy(adminPass, sizeof(adminPass), s.c_str());
+}
+
+ChannelCfg* chCfg(const char* id, bool create) {
+  for (int i = 0; i < cfg.nCh; i++) if (!strcmp(cfg.ch[i].id, id)) return &cfg.ch[i];
+  if (!create || cfg.nCh >= MAX_CHANNELS) return nullptr;
+  ChannelCfg* c = &cfg.ch[cfg.nCh++];
+  *c = ChannelCfg();
+  CPYF(c->id, id);
+  return c;
+}
+
+static void putF(JsonObject o, const char* k, float v) { if (isnan(v)) o[k] = nullptr; else o[k] = v; }
+static float getF(JsonVariantConst v, float def) { return v.isNull() ? NAN : (v.is<float>() ? v.as<float>() : def); }
+
+void configToJson(JsonDocument& doc, bool secrets) {
+  doc.clear();
+  doc["v"] = cfg.v;
+  doc["name"] = cfg.name;
+  doc["lang"] = cfg.lang;
+  JsonObject w = doc["wifi"].to<JsonObject>();
+  w["ssid"] = cfg.ssid;
+  if (secrets) w["pass"] = cfg.pass;
+  w["ap_only"] = cfg.ap_only;
+  w["static"] = cfg.st_ip; w["ip"] = cfg.ip; w["gw"] = cfg.gw; w["mask"] = cfg.mask; w["dns"] = cfg.dns;
+  doc["ntp"] = cfg.ntp; doc["tz"] = cfg.tz;
+  JsonObject i = doc["i2c"].to<JsonObject>();
+  i["swap"] = cfg.i2c_swap; i["khz"] = cfg.i2c_khz;
+  doc["sample_s"] = cfg.sample_s; doc["log_s"] = cfg.log_s;
+  JsonObject d = doc["display"].to<JsonObject>();
+  d["ctrl"] = cfg.disp.ctrl; d["inv"] = cfg.disp.inv; d["bgr"] = cfg.disp.bgr; d["rot"] = cfg.disp.rot;
+  d["page_s"] = cfg.disp.page_s; d["bright"] = cfg.disp.bright; d["verified"] = cfg.disp.verified;
+  JsonObject t = doc["touch"].to<JsonObject>();
+  t["x0"] = cfg.touch.x0; t["x1"] = cfg.touch.x1; t["y0"] = cfg.touch.y0; t["y1"] = cfg.touch.y1;
+  t["swap"] = cfg.touch.swap; t["ok"] = cfg.touch.ok;
+  doc["sensors_auto"] = cfg.sensors_auto;
+  JsonArray s = doc["sensors"].to<JsonArray>();
+  for (int k = 0; k < cfg.nSensors; k++) { JsonObject o = s.add<JsonObject>(); o["model"] = cfg.sensors[k].model; o["addr"] = cfg.sensors[k].addr; }
+  JsonObject ch = doc["ch"].to<JsonObject>();
+  for (int k = 0; k < cfg.nCh; k++) {
+    ChannelCfg& c = cfg.ch[k];
+    JsonObject o = ch[c.id].to<JsonObject>();
+    o["name"] = c.name; o["cal_g"] = c.cal_g; o["cal_o"] = c.cal_o;
+    putF(o, "wl", c.wl); putF(o, "wh", c.wh); putF(o, "al", c.al); putF(o, "ah", c.ah);
+    o["log"] = c.log;
+  }
+  doc["setup_done"] = cfg.setup_done;
+}
+
+bool configFromJson(JsonVariantConst j) {
+  bool reboot = false;
+  if (j["name"].is<const char*>()) CPYF(cfg.name, j["name"]);
+  if (j["lang"].is<const char*>()) CPYF(cfg.lang, j["lang"]);
+  JsonVariantConst w = j["wifi"];
+  if (!w.isNull()) {
+    if (w["ssid"].is<const char*>()) { if (strcmp(cfg.ssid, w["ssid"])) reboot = true; CPYF(cfg.ssid, w["ssid"]); }
+    if (w["pass"].is<const char*>()) { CPYF(cfg.pass, w["pass"]); reboot = true; }
+    if (w["ap_only"].is<bool>()) { if (cfg.ap_only != w["ap_only"].as<bool>()) reboot = true; cfg.ap_only = w["ap_only"]; }
+    if (w["static"].is<bool>()) { cfg.st_ip = w["static"]; reboot = true; }
+    if (w["ip"].is<const char*>()) CPYF(cfg.ip, w["ip"]);
+    if (w["gw"].is<const char*>()) CPYF(cfg.gw, w["gw"]);
+    if (w["mask"].is<const char*>()) CPYF(cfg.mask, w["mask"]);
+    if (w["dns"].is<const char*>()) CPYF(cfg.dns, w["dns"]);
+  }
+  if (j["ntp"].is<const char*>()) CPYF(cfg.ntp, j["ntp"]);
+  if (j["tz"].is<const char*>()) CPYF(cfg.tz, j["tz"]);
+  JsonVariantConst i = j["i2c"];
+  if (!i.isNull()) {
+    if (i["swap"].is<bool>()) { cfg.i2c_swap = i["swap"]; reboot = true; }
+    if (i["khz"].is<int>()) cfg.i2c_khz = constrain(i["khz"].as<int>(), 10, 400);
+  }
+  if (j["sample_s"].is<int>()) cfg.sample_s = constrain(j["sample_s"].as<int>(), 1, 3600);
+  if (j["log_s"].is<int>()) cfg.log_s = constrain(j["log_s"].as<int>(), 1, 86400);
+  JsonVariantConst d = j["display"];
+  if (!d.isNull()) {
+    if (d["ctrl"].is<const char*>()) CPYF(cfg.disp.ctrl, d["ctrl"]);
+    if (d["inv"].is<int>()) cfg.disp.inv = d["inv"];
+    if (d["bgr"].is<int>()) cfg.disp.bgr = d["bgr"];
+    if (d["rot"].is<int>()) cfg.disp.rot = d["rot"].as<int>() & 7;
+    if (d["page_s"].is<int>()) cfg.disp.page_s = constrain(d["page_s"].as<int>(), 0, 120);
+    if (d["bright"].is<int>()) cfg.disp.bright = d["bright"];
+    if (d["verified"].is<bool>()) cfg.disp.verified = d["verified"];
+  }
+  JsonVariantConst t = j["touch"];
+  if (!t.isNull()) {
+    if (t["x0"].is<int>()) cfg.touch.x0 = t["x0"];
+    if (t["x1"].is<int>()) cfg.touch.x1 = t["x1"];
+    if (t["y0"].is<int>()) cfg.touch.y0 = t["y0"];
+    if (t["y1"].is<int>()) cfg.touch.y1 = t["y1"];
+    if (t["swap"].is<bool>()) cfg.touch.swap = t["swap"];
+    if (t["ok"].is<bool>()) cfg.touch.ok = t["ok"];
+  }
+  if (j["sensors_auto"].is<bool>()) cfg.sensors_auto = j["sensors_auto"];
+  if (j["sensors"].is<JsonArrayConst>()) {
+    cfg.nSensors = 0;
+    for (JsonVariantConst s : j["sensors"].as<JsonArrayConst>()) {
+      if (cfg.nSensors >= MAX_SENSORS) break;
+      CPYF(cfg.sensors[cfg.nSensors].model, s["model"]);
+      cfg.sensors[cfg.nSensors].addr = s["addr"] | 0;
+      cfg.nSensors++;
+    }
+    reboot = true;
+  }
+  if (j["ch"].is<JsonObjectConst>()) {
+    for (JsonPairConst kv : j["ch"].as<JsonObjectConst>()) {
+      ChannelCfg* c = chCfg(kv.key().c_str(), true);
+      if (!c) break;
+      JsonVariantConst o = kv.value();
+      if (o["name"].is<const char*>()) CPYF(c->name, o["name"]);
+      if (o["cal_g"].is<float>()) c->cal_g = o["cal_g"];
+      if (o["cal_o"].is<float>()) c->cal_o = o["cal_o"];
+      if (!o["wl"].isUnbound()) c->wl = getF(o["wl"], c->wl);
+      if (!o["wh"].isUnbound()) c->wh = getF(o["wh"], c->wh);
+      if (!o["al"].isUnbound()) c->al = getF(o["al"], c->al);
+      if (!o["ah"].isUnbound()) c->ah = getF(o["ah"], c->ah);
+      if (o["log"].is<bool>()) c->log = o["log"];
+    }
+  }
+  if (j["setup_done"].is<bool>()) cfg.setup_done = j["setup_done"];
+  return reboot;
+}
+
+bool configSave() {
+  JsonDocument doc;
+  configToJson(doc, true);
+  File f = LittleFS.open(CFG_FILE, "w");
+  if (!f) return false;
+  serializeJson(doc, f);
+  f.close();
+  return true;
+}
+
+void configFactoryReset() {
+  LittleFS.remove(CFG_FILE);
+  cfg = Config();
+}
+
+void configBegin() {
+  if (!LittleFS.begin(true)) Serial.println("[cfg] LittleFS non disponibile");
+  uint8_t mac[6]; esp_read_mac(mac, ESP_MAC_WIFI_STA);
+  snprintf(deviceId, sizeof(deviceId), "%02X%02X", mac[4], mac[5]);
+  genPassword();
+  File f = LittleFS.open(CFG_FILE, "r");
+  if (f) {
+    JsonDocument doc;
+    if (deserializeJson(doc, f) == DeserializationError::Ok) configFromJson(doc.as<JsonVariantConst>());
+    else Serial.println("[cfg] config.json non valido, uso i default");
+    f.close();
+  }
+  if (!cfg.name[0]) snprintf(cfg.name, sizeof(cfg.name), "%s-%s", PRODUCT_SLUG, deviceId);
+}

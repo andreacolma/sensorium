@@ -1,0 +1,149 @@
+#include "datalog.h"
+#include "sensors.h"
+#include "config.h"
+#include <LittleFS.h>
+
+static double accSum[MAX_CHANNELS];
+static uint16_t accN[MAX_CHANNELS];
+static uint32_t lastLogSlot = 0;
+
+// storico
+static char histIds[HIST_CH][24];
+static int  histCh[HIST_CH];            // indice nel vettore channels, -1 se assente
+static int  nHist = 0;
+static float hist[HIST_CH][HIST_POINTS];
+static uint32_t histLastBucket = 0;
+static double hSum[HIST_CH]; static uint16_t hN[HIST_CH];
+static uint32_t hCurBucket = 0;
+
+static String header() {
+  String h = "epoch,datetime";
+  for (int i = 0; i < nChannels; i++) {
+    if (channels[i].cc && !channels[i].cc->log) continue;
+    String n = channels[i].name; n.replace(',', ' '); n.replace(';', ' '); n.replace('"', ' ');
+    h += ','; h += n; h += " ["; h += channels[i].unit; h += ']';
+  }
+  return h;
+}
+
+static void rotate() {
+  LittleFS.remove(LOG_OLD);
+  if (LittleFS.exists(LOG_FILE)) LittleFS.rename(LOG_FILE, LOG_OLD);
+}
+
+void logBegin() {
+  String sig = channelsSignature();
+  File m = LittleFS.open("/log.meta", "r");
+  String old = m ? m.readString() : "";
+  if (m) m.close();
+  if (old != sig) {
+    if (LittleFS.exists(LOG_FILE)) rotate();
+    File w = LittleFS.open("/log.meta", "w");
+    if (w) { w.print(sig); w.close(); }
+  }
+  memset(accSum, 0, sizeof(accSum)); memset(accN, 0, sizeof(accN));
+  histRebuild();
+}
+
+void histRebuild() {
+  nHist = 0;
+  for (int i = 0; i < nChannels && nHist < HIST_CH; i++) {
+    if (channels[i].cc && !channels[i].cc->log) continue;
+    strlcpy(histIds[nHist], channels[i].id, sizeof(histIds[0]));
+    histCh[nHist] = i;
+    for (int k = 0; k < HIST_POINTS; k++) hist[nHist][k] = NAN;
+    hSum[nHist] = 0; hN[nHist] = 0;
+    nHist++;
+  }
+  histLastBucket = 0; hCurBucket = 0;
+}
+
+int histIndexOf(const char* id) { for (int h = 0; h < nHist; h++) if (!strcmp(histIds[h], id)) return h; return -1; }
+int histChannelCount() { return nHist; }
+const char* histChannelId(int h) { return (h >= 0 && h < nHist) ? histIds[h] : ""; }
+
+static void histPush(uint32_t bucket) {
+  // avanza il buffer circolare fino al bucket corrente, lasciando NaN dove mancano dati
+  if (histLastBucket == 0) histLastBucket = bucket - 1;
+  uint32_t steps = bucket - histLastBucket;
+  if (steps > HIST_POINTS) steps = HIST_POINTS;
+  for (uint32_t s = 0; s < steps; s++)
+    for (int h = 0; h < nHist; h++) { memmove(hist[h], hist[h] + 1, sizeof(float) * (HIST_POINTS - 1)); hist[h][HIST_POINTS - 1] = NAN; }
+  histLastBucket = bucket;
+}
+
+int histGet(int h, float* out, uint32_t& lastBucket) {
+  if (h < 0 || h >= nHist) return 0;
+  memcpy(out, hist[h], sizeof(float) * HIST_POINTS);
+  // il bucket in corso, non ancora chiuso, va in fondo
+  if (hN[h]) out[HIST_POINTS - 1] = hSum[h] / hN[h];
+  lastBucket = histLastBucket;
+  return HIST_POINTS;
+}
+
+void logAccumulate() {
+  for (int i = 0; i < nChannels; i++) if (channels[i].valid) { accSum[i] += channels[i].value; accN[i]++; }
+  time_t now = time(nullptr);
+  if (now < 1700000000) return;
+  uint32_t bucket = now / HIST_BUCKET;
+  if (hCurBucket && bucket != hCurBucket) {
+    histPush(hCurBucket);
+    for (int h = 0; h < nHist; h++) { hist[h][HIST_POINTS - 1] = hN[h] ? hSum[h] / hN[h] : NAN; hSum[h] = 0; hN[h] = 0; }
+  }
+  if (bucket != hCurBucket) { histPush(bucket); hCurBucket = bucket; }
+  for (int h = 0; h < nHist; h++) { Channel& c = channels[histCh[h]]; if (c.valid) { hSum[h] += c.value; hN[h]++; } }
+}
+
+void logTick(time_t now) {
+  if (now < 1700000000) return;              // senza ora valida non si scrive
+  uint32_t slot = now / cfg.log_s;
+  if (lastLogSlot == 0) { lastLogSlot = slot; return; }
+  if (slot == lastLogSlot) return;
+  lastLogSlot = slot;
+
+  // rotazione per spazio: il file corrente non supera ~45% della partizione
+  File chk = LittleFS.open(LOG_FILE, "r");
+  if (chk) { size_t sz = chk.size(); chk.close(); if (sz > LittleFS.totalBytes() * 45 / 100) rotate(); }
+
+  bool isNew = !LittleFS.exists(LOG_FILE);
+  File f = LittleFS.open(LOG_FILE, FILE_APPEND);
+  if (!f) return;
+  if (isNew) f.println(header());
+  time_t ts = (time_t)(slot - 1) * cfg.log_s;
+  struct tm tmv; localtime_r(&ts, &tmv);
+  char buf[32];
+  snprintf(buf, sizeof(buf), "%lu,%04d-%02d-%02d %02d:%02d:%02d", (unsigned long)ts, tmv.tm_year + 1900,
+           tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+  f.print(buf);
+  for (int i = 0; i < nChannels; i++) {
+    if (channels[i].cc && !channels[i].cc->log) continue;
+    f.print(',');
+    if (accN[i]) f.print(accSum[i] / accN[i], channels[i].decimals + 1);
+    accSum[i] = 0; accN[i] = 0;
+  }
+  f.println();
+  f.close();
+}
+
+void logClear() { LittleFS.remove(LOG_FILE); LittleFS.remove(LOG_OLD); }
+
+size_t logSize() {
+  File f = LittleFS.open(LOG_FILE, "r");
+  size_t s = f ? f.size() : 0;
+  if (f) f.close();
+  return s;
+}
+
+bool logStream(Print& out, bool old, bool excel) {
+  File f = LittleFS.open(old ? LOG_OLD : LOG_FILE, "r");
+  if (!f) return false;
+  uint8_t b[512];
+  while (f.available()) {
+    size_t n = f.read(b, sizeof(b));
+    feedLoopWDT();
+    if (excel) for (size_t i = 0; i < n; i++) { if (b[i] == ',') b[i] = ';'; else if (b[i] == '.') b[i] = ','; }
+    out.write(b, n);
+  }
+  f.close();
+  return true;
+}

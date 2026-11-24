@@ -1,0 +1,41 @@
+[
+  {
+    "id": "environment",
+    "name": { "en": "Environment (temperature, humidity, light)", "it": "Ambiente (temperatura, umidità, luce)" },
+    "desc": { "en": "Sample every 10 s, log one average per minute. Dew point and absolute humidity included.",
+              "it": "Campione ogni 10 s, una media al minuto nel log. Punto di rugiada e umidità assoluta inclusi." },
+    "match": ["th", "light"],
+    "sample_s": 10, "log_s": 60, "page_s": 8
+  },
+  {
+    "id": "thermocouples",
+    "name": { "en": "Thermocouples (fast)", "it": "Termocoppie (veloce)" },
+    "desc": { "en": "Sample every second, log every 5 s: good for ovens, soldering, curing.",
+              "it": "Campione ogni secondo, log ogni 5 s: adatto a forni, saldatura, polimerizzazione." },
+    "match": ["tc"],
+    "sample_s": 1, "log_s": 5, "page_s": 6
+  },
+  {
+    "id": "power",
+    "name": { "en": "Power (voltage, current, energy)", "it": "Energia (tensione, corrente, consumo)" },
+    "desc": { "en": "Sample every second, log every 10 s. Power and accumulated energy included.",
+              "it": "Campione ogni secondo, log ogni 10 s. Potenza ed energia accumulata incluse." },
+    "match": ["power"],
+    "sample_s": 1, "log_s": 10, "page_s": 8
+  },
+  {
+    "id": "analog",
+    "name": { "en": "Analog inputs (pH, 4-20 mA, generic)", "it": "Ingressi analogici (pH, 4-20 mA, generici)" },
+    "desc": { "en": "Sample every 2 s, log every 30 s. Set gain and offset per channel to convert volts to your unit.",
+              "it": "Campione ogni 2 s, log ogni 30 s. Imposta guadagno e offset per convertire i volt nella tua unità." },
+    "match": ["adc"],
+    "sample_s": 2, "log_s": 30, "page_s": 8
+  },
+  {
+    "id": "general",
+    "name": { "en": "General purpose", "it": "Uso generico" },
+    "desc": { "en": "Sample every 2 s, log one average per minute.", "it": "Campione ogni 2 s, una media al minuto nel log." },
+    "match": [],
+    "sample_s": 2, "log_s": 60, "page_s": 8
+  }
+]
