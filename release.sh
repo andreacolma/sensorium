@@ -22,6 +22,8 @@ BOOTAPP=$(ls ~/.arduino15/packages/esp32/hardware/esp32/*/tools/partitions/boot_
   0xe000 "$BOOTAPP" 0x10000 "$OUT/logger.ino.bin"
 # binario della sola applicazione, per gli aggiornamenti OTA
 cp "$OUT/logger.ino.bin" "installer/firmware/${SLUG}-esp32-${VER}-ota.bin"
+# logo dell installer = logo del tema predefinito
+cp assets/logo-prezioso.svg installer/logo.svg
 cat > installer/manifest.json <<JSON
 {
   "name": "Sensorium",

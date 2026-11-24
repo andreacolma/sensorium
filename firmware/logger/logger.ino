@@ -35,6 +35,8 @@ void setup() {
   configBegin();
   i18nBegin();
   displayBegin();
+  displaySplash();
+  uint32_t splashAt = millis();
   i2cBegin();
 
   // sensori: rilevamento automatico se non ne sono configurati (o se richiesto)
@@ -54,6 +56,7 @@ void setup() {
 
   netBegin();
   webBegin();
+  while (millis() - splashAt < 1500) delay(20);    // il logo resta visibile almeno 1,5 s
   uiBegin();
 
   // password mostrata anche sulla seriale, per chi usa la scheda senza display
@@ -82,5 +85,11 @@ void loop() {
     if (now % HIST_BUCKET == 0) uiNotifyGraph();
   }
   uiLoop();
+
+  // calibrazione del touch: richiesta dalla pagina web, oppure tenendo premuto BOOT per 3 s
+  static uint32_t bootDown = 0;
+  if (digitalRead(board->boot_btn) == LOW) { if (!bootDown) bootDown = ms; if (ms - bootDown > 3000) { bootDown = 0; requestTouchCal = true; } }
+  else bootDown = 0;
+  if (requestTouchCal) { requestTouchCal = false; touchCalibrateOnDevice(); }
   delay(2);
 }

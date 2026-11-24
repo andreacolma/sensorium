@@ -8,6 +8,7 @@
 #include "netmgr.h"
 #include "i18n.h"
 #include "version.h"
+#include "theme.h"
 
 class LGFX : public lgfx::LGFX_Device {
 public:
@@ -165,6 +166,108 @@ void displayBacklightTest() {
   lcd.setBrightness(cfg.disp.bright);
 }
 
+// ---------------------------------------------------------------- tema ed emblema
+#define C_BG      themeColor565(P_BG)
+#define C_SURF    themeColor565(P_SURFACE)
+#define C_LINE    themeColor565(P_LINE)
+#define C_TEXT    themeColor565(P_TEXT)
+#define C_MUTED   themeColor565(P_MUTED)
+#define C_ACCENT  themeColor565(P_ACCENT)
+
+static uint16_t mix565(uint32_t a, uint32_t b, float t) {
+  uint8_t r = ((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t;
+  uint8_t g = ((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t;
+  uint8_t bl = (a & 255) * (1 - t) + (b & 255) * t;
+  return lcd.color565(r, g, bl);
+}
+
+// Emblema del logo disegnato con primitive (scala a piacere, nessuna bitmap):
+// cerchio + tre onde sinusoidali sfasate, ritagliate dentro il cerchio, con sfumatura wave1 -> wave2.
+static void drawEmblem(int cx, int cy, int r) {
+  const Palette& p = themePalette();
+  uint16_t ring = themeColor565(P_RING);
+  int th = r >= 30 ? 2 : 1;
+  for (int k = 0; k < th; k++) lcd.drawCircle(cx, cy, r - k, ring);
+  float rin = r * 0.94f - th;
+  const float off[3] = { -0.343f, 0.0f, 0.343f };
+  const float ph[3]  = { 0.0f, 0.75f, 0.25f };            // sfasamenti come nel logo vettoriale
+  float A = r * 0.343f, lambda = r * 1.714f;
+  for (int w = 0; w < 3; w++) {
+    int px = 0, py = 0; bool have = false;
+    for (int x = -(int)rin; x <= (int)rin; x++) {
+      float y = off[w] * r - A * sinf(2 * PI * (x / lambda + ph[w]));
+      int X = cx + x, Y = cy + (int)lroundf(y);
+      bool in = (float)x * x + y * y < rin * rin;
+      if (in) {
+        uint16_t c = mix565(p.c[P_WAVE1], p.c[P_WAVE2], (x + rin) / (2 * rin));
+        if (have) { lcd.drawLine(px, py, X, Y, c); if (th > 1) lcd.drawLine(px, py + 1, X, Y + 1, c); }
+        else lcd.drawPixel(X, Y, c);
+        px = X; py = Y; have = true;
+      } else have = false;
+    }
+  }
+}
+
+void displaySplash() {
+  if (!lcdOk) return;
+  int w = lcd.width(), h = lcd.height();
+  lcd.fillScreen(C_BG);
+  bool land = w > h;
+  int r = land ? 46 : 52;
+  int cx = land ? w / 2 - 92 : w / 2, cy = land ? h / 2 - 8 : h / 2 - 40;
+  drawEmblem(cx, cy, r);
+  lcd.setFont(&fonts::FreeSerifBoldItalic18pt7b);
+  lcd.setTextColor(C_TEXT, C_BG);
+  lcd.setTextDatum(land ? middle_left : top_center);
+  lcd.drawString(PRODUCT_NAME, land ? cx + r + 14 : w / 2, land ? cy : cy + r + 18);
+  lcd.setFont(&fonts::Font2); lcd.setTextColor(C_MUTED, C_BG); lcd.setTextDatum(bottom_center);
+  lcd.drawString("v" FW_VERSION, w / 2, h - 10);
+}
+
+// ---------------------------------------------------------------- calibrazione touch sul dispositivo
+static bool waitTap(TouchRaw& out, uint32_t timeoutMs) {
+  uint32_t t0 = millis();
+  while (touchReadRaw().down) { feedLoopWDT(); delay(10); if (millis() - t0 > timeoutMs) return false; }   // rilascia
+  bool down = false; TouchRaw last = {};
+  while (millis() - t0 < timeoutMs) {
+    feedLoopWDT();
+    TouchRaw t = touchReadRaw();
+    if (t.down) { last = t; down = true; }
+    else if (down) { out = last; return true; }
+    delay(20);
+  }
+  return false;
+}
+
+bool touchCalibrateOnDevice() {
+  if (!lcdOk) return false;
+  int W = lcd.width(), H = lcd.height(), m = 20;
+  int tx[4] = { m, W - m, W - m, m }, ty[4] = { m, m, H - m, H - m };
+  TouchRaw raw[4];
+  for (int i = 0; i < 4; i++) {
+    displayShowPattern(TP_TARGET, tx[i], ty[i]);
+    if (!waitTap(raw[i], 30000)) { testMode = false; uiBegin(); return false; }
+  }
+  // stessi calcoli della pagina dell'installer
+  bool swap = abs((int)raw[1].y - (int)raw[0].y) > abs((int)raw[1].x - (int)raw[0].x);
+  auto lin = [](float rA, float rB, float sA, float sB, int size, int16_t& o0, int16_t& o1) {
+    float b = (rB - rA) / (sB - sA), a = rA - b * sA; o0 = lroundf(a); o1 = lroundf(a + b * (size - 1));
+  };
+  auto avg = [&](int p, int q, bool x) { return x ? (raw[p].x + raw[q].x) / 2.0f : (raw[p].y + raw[q].y) / 2.0f; };
+  if (!swap) {
+    lin(avg(0, 3, true), avg(1, 2, true), m, W - m, W, cfg.touch.x0, cfg.touch.x1);
+    lin(avg(0, 1, false), avg(3, 2, false), m, H - m, H, cfg.touch.y0, cfg.touch.y1);
+  } else {
+    lin(avg(0, 3, false), avg(1, 2, false), m, W - m, W, cfg.touch.y0, cfg.touch.y1);
+    lin(avg(0, 1, true), avg(3, 2, true), m, H - m, H, cfg.touch.x0, cfg.touch.x1);
+  }
+  cfg.touch.swap = swap; cfg.touch.ok = true; cfg.touch.rot = cfg.disp.rot;
+  configSave();
+  testMode = false;
+  uiBegin();
+  return true;
+}
+
 // ---------------------------------------------------------------- UI
 enum PageKind : uint8_t { PG_SETUP, PG_VALUES, PG_CHART, PG_STATUS };
 struct Page { PageKind kind; uint8_t arg; };
@@ -173,12 +276,12 @@ static uint8_t nPages = 0, curPage = 0;
 static uint32_t pageSince = 0, pauseUntil = 0, lastHeader = 0, lastTouch = 0;
 static bool dataDirty = false, graphDirty = false;
 
+static bool portrait() { return lcd.height() > lcd.width(); }
+
 static void buildPages() {
   nPages = 0;
   if (!cfg.setup_done) pages[nPages++] = { PG_SETUP, 0 };
-  int nVis = 0;
-  for (int i = 0; i < nChannels; i++) nVis++;
-  int vp = (nVis + 5) / 6;
+  int vp = (nChannels + 5) / 6;
   if (vp == 0) vp = 1;
   for (int i = 0; i < vp && nPages < 10; i++) pages[nPages++] = { PG_VALUES, (uint8_t)i };
   for (int h = 0; h < histChannelCount() && h < 4 && nPages < 15; h++) pages[nPages++] = { PG_CHART, (uint8_t)h };
@@ -187,61 +290,65 @@ static void buildPages() {
 }
 
 static uint16_t stateColor(ChState s) {
-  switch (s) { case ST_WARN: return TFT_YELLOW; case ST_ALARM: return TFT_RED; case ST_NA: return TFT_DARKGREY; default: return TFT_WHITE; }
+  switch (s) { case ST_WARN: return TFT_YELLOW; case ST_ALARM: return TFT_RED; case ST_NA: return C_MUTED; default: return C_TEXT; }
 }
 
 static void drawHeader() {
-  lcd.fillRect(0, 0, lcd.width(), 22, 0x18E3);
-  lcd.setFont(&fonts::Font2); lcd.setTextDatum(middle_left); lcd.setTextColor(TFT_WHITE, 0x18E3);
-  lcd.drawString(cfg.name, 4, 11);
+  int w = lcd.width();
+  lcd.fillRect(0, 0, w, 24, C_SURF);
+  drawEmblem(12, 12, 9);
+  lcd.setFont(&fonts::Font2); lcd.setTextDatum(middle_left); lcd.setTextColor(C_TEXT, C_SURF);
+  lcd.drawString(cfg.name, 26, 12);
   time_t now = time(nullptr);
   char b[16] = "--:--";
   if (now > 1700000000) { struct tm tmv; localtime_r(&now, &tmv); strftime(b, sizeof(b), "%H:%M", &tmv); }
   lcd.setTextDatum(middle_right);
-  lcd.drawString(b, lcd.width() - 18, 11);
+  lcd.drawString(b, w - 18, 12);
   uint16_t dot = netConnected() ? TFT_GREEN : (netIsAP() ? TFT_CYAN : TFT_RED);
-  lcd.fillCircle(lcd.width() - 8, 11, 4, dot);
+  lcd.fillCircle(w - 8, 12, 4, dot);
   // indicatore pagina
-  for (int i = 0; i < nPages; i++) lcd.fillCircle(lcd.width() / 2 - nPages * 4 + i * 8 + 4, 18, 2, i == curPage ? TFT_WHITE : TFT_DARKGREY);
+  int x0 = portrait() ? w / 2 - nPages * 4 : w / 2 + 10 - nPages * 4;
+  for (int i = 0; i < nPages; i++) lcd.fillCircle(x0 + i * 8 + 4, 21, 1, i == curPage ? C_TEXT : C_LINE);
 }
 
 static void drawTile(int idx, int x, int y, int w, int h) {
-  lcd.fillRect(x + 2, y + 2, w - 4, h - 4, 0x10A2);
+  lcd.fillRoundRect(x + 2, y + 2, w - 4, h - 4, 6, C_SURF);
   if (idx >= nChannels) return;
   Channel& c = channels[idx];
-  lcd.setFont(&fonts::Font2); lcd.setTextDatum(top_left); lcd.setTextColor(TFT_LIGHTGREY, 0x10A2);
+  lcd.setFont(&fonts::Font2); lcd.setTextDatum(top_left); lcd.setTextColor(C_MUTED, C_SURF);
   lcd.drawString(c.name, x + 8, y + 6);
   char v[16];
   if (c.valid) snprintf(v, sizeof(v), "%.*f", c.decimals, c.value); else strcpy(v, "--");
-  lcd.setFont(&fonts::FreeSansBold18pt7b); lcd.setTextColor(stateColor(c.state), 0x10A2);
+  lcd.setFont(w < 140 ? &fonts::FreeSansBold12pt7b : &fonts::FreeSansBold18pt7b);
+  lcd.setTextColor(stateColor(c.state), C_SURF);
   lcd.setTextDatum(bottom_left);
   lcd.drawString(v, x + 8, y + h - 8);
   int vw = lcd.textWidth(v);
-  lcd.setFont(&fonts::Font2); lcd.setTextColor(TFT_LIGHTGREY, 0x10A2);
+  lcd.setFont(&fonts::Font2); lcd.setTextColor(C_MUTED, C_SURF);
   lcd.drawString(c.unit, x + 12 + vw, y + h - 12);
 }
 
 static void drawValues(uint8_t page, bool full) {
-  int x0 = 0, y0 = 24, w = lcd.width(), h = lcd.height() - y0;
-  if (full) lcd.fillRect(0, y0, w, h, TFT_BLACK);
+  int x0 = 0, y0 = 25, w = lcd.width(), h = lcd.height() - y0;
+  if (full) lcd.fillRect(0, y0, w, h, C_BG);
   if (nChannels == 0) {
-    lcd.setFont(&fonts::Font4); lcd.setTextDatum(middle_center); lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+    lcd.setFont(&fonts::Font4); lcd.setTextDatum(middle_center); lcd.setTextColor(C_TEXT, C_BG);
     lcd.drawString(T("no_sensors"), w / 2, y0 + h / 2 - 14);
-    lcd.setFont(&fonts::Font2); lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+    lcd.setFont(&fonts::Font2); lcd.setTextColor(C_MUTED, C_BG);
     lcd.drawString(T("check_cable"), w / 2, y0 + h / 2 + 16);
     return;
   }
   int tw = w / 2, th = h / 3;
   for (int k = 0; k < 6; k++) {
     int idx = page * 6 + k;
-    if (idx >= nChannels) { if (full) lcd.fillRect(x0 + (k % 2) * tw, y0 + (k / 2) * th, tw, th, TFT_BLACK); continue; }
+    if (idx >= nChannels) { if (full) lcd.fillRect(x0 + (k % 2) * tw, y0 + (k / 2) * th, tw, th, C_BG); continue; }
     drawTile(idx, x0 + (k % 2) * tw, y0 + (k / 2) * th, tw, th);
   }
 }
 
 static void drawChart(uint8_t h) {
   int w = lcd.width(), H = lcd.height();
-  lcd.fillRect(0, 24, w, H - 24, TFT_BLACK);
+  lcd.fillRect(0, 25, w, H - 25, C_BG);
   int ci = -1;
   for (int i = 0; i < nChannels; i++) if (!strcmp(channels[i].id, histChannelId(h))) ci = i;
   if (ci < 0) return;
@@ -251,24 +358,24 @@ static void drawChart(uint8_t h) {
   histGet(h, pts, lastB);
   float mn = 1e9, mx = -1e9;
   for (int i = 0; i < HIST_POINTS; i++) if (!isnan(pts[i])) { mn = min(mn, pts[i]); mx = max(mx, pts[i]); }
-  lcd.setFont(&fonts::Font2); lcd.setTextDatum(top_left); lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  lcd.setFont(&fonts::Font2); lcd.setTextDatum(top_left); lcd.setTextColor(C_TEXT, C_BG);
   char t[64];
   snprintf(t, sizeof(t), "%s [%s] - %s", c.name, c.unit, T("last24h"));
-  lcd.drawString(t, 4, 26);
-  int gx = 34, gy = 46, gw = w - gx - 4, gh = H - gy - 16;
-  lcd.drawRect(gx - 1, gy - 1, gw + 2, gh + 2, TFT_DARKGREY);
+  lcd.drawString(t, 4, 28);
+  int gx = 34, gy = 48, gw = w - gx - 4, gh = H - gy - 16;
+  lcd.drawRect(gx - 1, gy - 1, gw + 2, gh + 2, C_LINE);
   if (mn > mx) {
     lcd.setTextDatum(middle_center); lcd.drawString(T("no_data"), gx + gw / 2, gy + gh / 2);
     return;
   }
   if (mx - mn < 0.5f) { mn -= 0.25f; mx += 0.25f; }
   float pad = (mx - mn) * 0.08f; mn -= pad; mx += pad;
-  lcd.setFont(&fonts::Font0); lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK); lcd.setTextDatum(middle_right);
+  lcd.setFont(&fonts::Font0); lcd.setTextColor(C_MUTED, C_BG); lcd.setTextDatum(middle_right);
   for (int k = 0; k <= 4; k++) {
     float v = mx - (mx - mn) * k / 4; int y = gy + gh * k / 4;
     snprintf(t, sizeof(t), "%.*f", (mx - mn) < 10 ? 1 : 0, v);
     lcd.drawString(t, gx - 3, y);
-    if (k > 0 && k < 4) for (int x = gx; x < gx + gw; x += 4) lcd.drawPixel(x, y, 0x31A6);
+    if (k > 0 && k < 4) for (int x = gx; x < gx + gw; x += 4) lcd.drawPixel(x, y, C_LINE);
   }
   // tacche delle ore: ogni 6 h
   lcd.setTextDatum(top_center);
@@ -277,31 +384,34 @@ static void drawChart(uint8_t h) {
     if (ts % 21600) continue;
     struct tm tmv; localtime_r(&ts, &tmv);
     int x = gx + i * gw / HIST_POINTS;
-    for (int y = gy; y < gy + gh; y += 3) lcd.drawPixel(x, y, 0x31A6);
+    for (int y = gy; y < gy + gh; y += 3) lcd.drawPixel(x, y, C_LINE);
     snprintf(t, sizeof(t), "%02d", tmv.tm_hour);
     lcd.drawString(t, x, gy + gh + 4);
   }
   int px = -1, py = -1;
+  uint16_t acc = C_ACCENT;
   for (int i = 0; i < HIST_POINTS; i++) {
     if (isnan(pts[i])) { px = -1; continue; }
     int x = gx + i * gw / HIST_POINTS;
     int y = gy + gh - 1 - (int)((pts[i] - mn) * (gh - 1) / (mx - mn));
-    if (px >= 0) lcd.drawLine(px, py, x, y, TFT_ORANGE); else lcd.drawPixel(x, y, TFT_ORANGE);
+    if (px >= 0) { lcd.drawLine(px, py, x, y, acc); lcd.drawLine(px, py + 1, x, y + 1, acc); }
+    else lcd.drawPixel(x, y, acc);
     px = x; py = y;
   }
 }
 
 static void line(int& y, const char* k, const char* v) {
-  lcd.setTextDatum(top_left); lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK); lcd.drawString(k, 8, y);
-  lcd.setTextColor(TFT_WHITE, TFT_BLACK); lcd.drawString(v, 120, y);
+  int col = portrait() ? 78 : 112;
+  lcd.setTextDatum(top_left); lcd.setTextColor(C_MUTED, C_BG); lcd.drawString(k, 8, y);
+  lcd.setTextColor(C_TEXT, C_BG); lcd.drawString(v, col, y);
   y += 20;
 }
 
 static void drawStatus() {
   int w = lcd.width();
-  lcd.fillRect(0, 24, w, lcd.height() - 24, TFT_BLACK);
+  lcd.fillRect(0, 25, w, lcd.height() - 25, C_BG);
   lcd.setFont(&fonts::Font2);
-  int y = 30;
+  int y = 32;
   char b[64];
   if (netConnected()) snprintf(b, sizeof(b), "%s  %s", netSsid(), netIp().c_str());
   else if (netIsAP()) snprintf(b, sizeof(b), "%s %s", T("ap_mode"), netIp().c_str());
@@ -314,26 +424,26 @@ static void drawStatus() {
   uint32_t up = millis() / 1000;
   snprintf(b, sizeof(b), "%lud %02lu:%02lu", (unsigned long)(up / 86400), (unsigned long)(up / 3600 % 24), (unsigned long)(up / 60 % 60)); line(y, T("uptime"), b);
   snprintf(b, sizeof(b), "%s %s", PRODUCT_NAME, FW_VERSION); line(y, "FW", b);
-  if (time(nullptr) < 1700000000) { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); lcd.drawString(T("waiting_time"), 8, y); }
+  if (time(nullptr) < 1700000000) { lcd.setTextColor(TFT_YELLOW, C_BG); lcd.drawString(T("waiting_time"), 8, y); }
 }
 
 static void drawSetup() {
   int w = lcd.width();
-  lcd.fillRect(0, 24, w, lcd.height() - 24, TFT_BLACK);
+  lcd.fillRect(0, 25, w, lcd.height() - 25, C_BG);
   lcd.setTextDatum(top_center);
-  lcd.setFont(&fonts::Font4); lcd.setTextColor(TFT_CYAN, TFT_BLACK);
-  lcd.drawString(T("setup"), w / 2, 30);
-  lcd.setFont(&fonts::Font2); lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-  lcd.drawString(T("setup_hint"), w / 2, 62);
-  int y = 88;
+  lcd.setFont(&fonts::Font4); lcd.setTextColor(C_ACCENT, C_BG);
+  lcd.drawString(T("setup"), w / 2, 32);
+  lcd.setFont(&fonts::Font2); lcd.setTextColor(C_MUTED, C_BG);
+  lcd.drawString(T("setup_hint"), w / 2, 64);
+  int y = 90;
   lcd.setTextDatum(top_left);
-  lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK); lcd.drawString(T("network"), 16, y);
-  lcd.setFont(&fonts::Font4); lcd.setTextColor(TFT_WHITE, TFT_BLACK); lcd.drawString(netApName(), 16, y + 16);
+  lcd.setTextColor(C_MUTED, C_BG); lcd.drawString(T("network"), 16, y);
+  lcd.setFont(&fonts::Font4); lcd.setTextColor(C_TEXT, C_BG); lcd.drawString(netApName(), 16, y + 16);
   y += 50;
-  lcd.setFont(&fonts::Font2); lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK); lcd.drawString(T("password"), 16, y);
-  lcd.setFont(&fonts::Font4); lcd.setTextColor(TFT_YELLOW, TFT_BLACK); lcd.drawString(adminPass, 16, y + 16);
+  lcd.setFont(&fonts::Font2); lcd.setTextColor(C_MUTED, C_BG); lcd.drawString(T("password"), 16, y);
+  lcd.setFont(&fonts::Font4); lcd.setTextColor(TFT_YELLOW, C_BG); lcd.drawString(adminPass, 16, y + 16);
   y += 50;
-  lcd.setFont(&fonts::Font2); lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+  lcd.setFont(&fonts::Font2); lcd.setTextColor(C_MUTED, C_BG);
   char b[48]; snprintf(b, sizeof(b), "%s http://%s", T("open"), netIsAP() ? "192.168.4.1" : netIp().c_str());
   lcd.drawString(b, 16, y);
 }
@@ -353,7 +463,7 @@ static void drawPage(bool full) {
 void uiBegin() {
   if (!lcdOk) return;
   buildPages();
-  lcd.fillScreen(TFT_BLACK);
+  lcd.fillScreen(C_BG);
   pageSince = millis();
   drawPage(true);
 }
@@ -376,7 +486,6 @@ void uiLoop() {
     return;
   }
   if (cfg.disp.page_s && ms > pauseUntil && ms - pageSince > cfg.disp.page_s * 1000UL && nPages > 1) {
-    // la pagina di setup resta finche' il setup non e' fatto, ma lascia scorrere le altre
     curPage = (curPage + 1) % nPages; pageSince = ms;
     drawPage(true);
     return;

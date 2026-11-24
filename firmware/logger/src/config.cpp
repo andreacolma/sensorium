@@ -41,6 +41,9 @@ ChannelCfg* chCfg(const char* id, bool create) {
   return c;
 }
 
+// true se nello stesso JSON non arriva anche una nuova calibrazione del touch
+static bool t_isUnbound(JsonVariantConst j) { return j["touch"].isNull(); }
+
 static void putF(JsonObject o, const char* k, float v) { if (isnan(v)) o[k] = nullptr; else o[k] = v; }
 static float getF(JsonVariantConst v, float def) { return v.isNull() ? NAN : (v.is<float>() ? v.as<float>() : def); }
 
@@ -63,7 +66,10 @@ void configToJson(JsonDocument& doc, bool secrets) {
   d["page_s"] = cfg.disp.page_s; d["bright"] = cfg.disp.bright; d["verified"] = cfg.disp.verified;
   JsonObject t = doc["touch"].to<JsonObject>();
   t["x0"] = cfg.touch.x0; t["x1"] = cfg.touch.x1; t["y0"] = cfg.touch.y0; t["y1"] = cfg.touch.y1;
-  t["swap"] = cfg.touch.swap; t["ok"] = cfg.touch.ok;
+  t["swap"] = cfg.touch.swap; t["ok"] = cfg.touch.ok; t["rot"] = cfg.touch.rot;
+  doc["theme"] = cfg.theme;
+  JsonObject pal = doc["pal"].to<JsonObject>();
+  for (uint8_t k = 0; k < P_COUNT; k++) pal[PAL_KEYS[k]] = hexColor(cfg.pal.c[k]);
   doc["sensors_auto"] = cfg.sensors_auto;
   JsonArray s = doc["sensors"].to<JsonArray>();
   for (int k = 0; k < cfg.nSensors; k++) { JsonObject o = s.add<JsonObject>(); o["model"] = cfg.sensors[k].model; o["addr"] = cfg.sensors[k].addr; }
@@ -107,7 +113,10 @@ bool configFromJson(JsonVariantConst j) {
     if (d["ctrl"].is<const char*>()) CPYF(cfg.disp.ctrl, d["ctrl"]);
     if (d["inv"].is<int>()) cfg.disp.inv = d["inv"];
     if (d["bgr"].is<int>()) cfg.disp.bgr = d["bgr"];
-    if (d["rot"].is<int>()) cfg.disp.rot = d["rot"].as<int>() & 7;
+    if (d["rot"].is<int>()) {
+      cfg.disp.rot = d["rot"].as<int>() & 7;
+      if (cfg.touch.ok && cfg.touch.rot != cfg.disp.rot && t_isUnbound(j)) cfg.touch.ok = false;
+    }
     if (d["page_s"].is<int>()) cfg.disp.page_s = constrain(d["page_s"].as<int>(), 0, 120);
     if (d["bright"].is<int>()) cfg.disp.bright = d["bright"];
     if (d["verified"].is<bool>()) cfg.disp.verified = d["verified"];
@@ -120,6 +129,17 @@ bool configFromJson(JsonVariantConst j) {
     if (t["y1"].is<int>()) cfg.touch.y1 = t["y1"];
     if (t["swap"].is<bool>()) cfg.touch.swap = t["swap"];
     if (t["ok"].is<bool>()) cfg.touch.ok = t["ok"];
+    if (t["rot"].is<int>()) cfg.touch.rot = t["rot"].as<int>() & 7;
+  }
+  if (j["theme"].is<const char*>()) {
+    const char* th = j["theme"];
+    if (!strcmp(th, "custom") || themeById(th)) CPYF(cfg.theme, th);
+  }
+  if (j["pal"].is<JsonObjectConst>()) {
+    for (uint8_t k = 0; k < P_COUNT; k++) {
+      uint32_t c;
+      if (parseHexColor(j["pal"][PAL_KEYS[k]] | (const char*)nullptr, c)) cfg.pal.c[k] = c;
+    }
   }
   if (j["sensors_auto"].is<bool>()) cfg.sensors_auto = j["sensors_auto"];
   if (j["sensors"].is<JsonArrayConst>()) {

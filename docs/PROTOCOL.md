@@ -27,6 +27,8 @@ Most commands reply with `{"evt":"ack","cmd":"<cmd>","ok":true|false}`.
 | `live` | `on` | streams `{"evt":"live","ch":[...]}` after every sample |
 | `config_get` | – | `{"evt":"config","cfg":{...}}` (no secrets) |
 | `config_set` | `cfg`: partial config | merged and saved; ack has `reboot` if a restart is needed |
+| `touch_cal` | – | runs the 4-target calibration on the display (blocking, up to ~2 min) |
+| `theme_get` | – | `{"evt":"theme","theme":{"id","pal","themes"}}` |
 | `lang_set` | `lang`: language file | stored as `/lang.json` |
 | `lang_reset` | – | back to English |
 | `wifi` | `ssid`, `pass` [, `static`, `ip`, `gw`, `mask`, `dns`] | `{"evt":"wifi","ok","ip","mask","gw","rssi","host"}` |

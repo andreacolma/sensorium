@@ -2,7 +2,7 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);line-height:1.5}
 .wrap{max-width:860px;margin:0 auto;padding:0 18px}
-header{background:#1d1f22;color:#fff}.hdr{display:flex;justify-content:space-between;align-items:center;height:52px}
+header{background:#151513;color:#fff}.brand{display:flex;align-items:center;gap:12px}.brand img{height:34px}.hdr{display:flex;justify-content:space-between;align-items:center;height:52px}
 header .mut{color:#aab}
 .langsw button{background:none;border:1px solid #555;color:#ddd;border-radius:4px;padding:2px 8px;margin-left:4px;cursor:pointer}
 .langsw button.on{background:#fff;color:#111}

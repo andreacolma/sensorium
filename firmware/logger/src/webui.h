@@ -6,13 +6,16 @@ const char WEB_UI[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Logger</title>
 <style>
-:root{--bg:#121417;--card:#1d2126;--line:#2c323a;--tx:#e8eaed;--mut:#9aa3ad;--acc:#f0a030;--ok:#5cc46a;--warn:#e8c33a;--al:#e5534b}
+:root{--bg:#151513;--card:#201F1B;--line:#302D27;--tx:#E9E1CF;--mut:#A39A86;--acc:#C9A96A;--ok:#5cc46a;--warn:#e8c33a;--al:#e5534b}
+header img{height:36px;display:block}footer{max-width:1100px;margin:30px auto 20px;padding:0 14px;color:var(--mut);font-size:.8em;opacity:.8;text-align:center}footer a{color:var(--mut)}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.pal label{margin:4px 0}.pal input{height:34px;padding:2px}details{margin-top:14px}summary{cursor:pointer;color:var(--mut)}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--tx)}
 header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#0c0e10;border-bottom:1px solid var(--line);flex-wrap:wrap}
 header b{font-size:1.1em}header .sp{flex:1}#clock{color:var(--mut);font-variant-numeric:tabular-nums}
 nav{display:flex;gap:4px;padding:8px 12px;overflow-x:auto;border-bottom:1px solid var(--line)}
 nav button{background:none;border:0;color:var(--mut);padding:8px 12px;border-radius:6px;cursor:pointer;font-size:.95em;white-space:nowrap}
 nav button.on{background:var(--card);color:var(--tx)}
+button.b{color:var(--bg)}
 main{padding:14px;max-width:1100px;margin:0 auto}section{display:none}section.on{display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -30,7 +33,7 @@ table{width:100%;border-collapse:collapse;font-size:.9em}td,th{padding:5px 4px;b
 td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8px;overflow:auto;font-size:.85em}
 .msg{padding:8px 12px;border-radius:6px;background:#23303a;margin:10px 0;display:none}.mut{color:var(--mut);font-size:.9em}
 </style></head><body>
-<header><b id="dname">Logger</b><span class="mut" id="prod"></span><span class="sp"></span><span id="clock"></span></header>
+<header><img src="/logo" alt="Sensorium" id="logo"><b id="dname"></b><span class="mut" id="prod"></span><span class="sp"></span><span id="clock"></span></header>
 <nav id="nav">
 <button data-p="dash" data-t="nav_dash" class="on">Dashboard</button><button data-p="chart" data-t="nav_chart">Chart</button>
 <button data-p="log" data-t="nav_log">Log</button><button data-p="set" data-t="nav_set">Settings</button><button data-p="sys" data-t="nav_sys">System</button>
@@ -64,7 +67,15 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 <h3 data-t="display">Display</h3><div class="row">
 <div><label data-t="page_s">Page every (s, 0 = fixed)</label><input id="c_page_s" type="number" min="0"></div>
 <div><label data-t="bright">Brightness (0-255)</label><input id="c_bright" type="number" min="0" max="255"></div>
-<div><label data-t="rot">Rotation (0-7)</label><input id="c_rot" type="number" min="0" max="7"></div></div>
+<div><label data-t="rot">Rotation</label><select id="c_deg"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></div>
+<div><label data-t="theme">Colour theme</label><select id="c_theme"></select></div></div>
+<p class="mut" id="tmsg"></p><button class="b s" onclick="touchCal()" data-t="touch_cal">Calibrate touch on the display</button>
+<details><summary data-t="advanced">Advanced: mirrored display, palette editor, custom logo</summary>
+<label><input type="checkbox" id="c_mirror"> <span data-t="mirror">Mirrored display</span></label>
+<h3 data-t="palette">Palette</h3><p class="mut" data-t="pal_note">Saving changed colours creates a custom theme. Live preview on this page.</p><div class="pal" id="palg"></div>
+<h3 data-t="logo">Logo</h3><p class="mut" data-t="logo_note">SVG or PNG, max 32 KB. It uses log space: SVG is much smaller.</p>
+<input type="file" id="lgfile" accept=".svg,.png"><button class="b s" onclick="upLogo()" data-t="logo_up">Upload logo</button><button class="b s" onclick="delLogo()" data-t="logo_reset">Default logo</button>
+</details>
 <h3 data-t="i2c">I2C bus</h3><div class="row">
 <div><label data-t="i2c_khz">Speed (kHz)</label><input id="c_i2c_khz" type="number" min="10" max="400"></div>
 <div><label data-t="i2c_swap">Swap SDA/SCL</label><input id="c_i2c_swap" type="checkbox"></div></div>
@@ -87,8 +98,11 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 <button class="b s" onclick="reboot()" data-t="reboot">Reboot</button>
 </div></section>
 
-<section id="sys"><pre id="hw"></pre><button class="b s" onclick="navigator.clipboard.writeText(document.getElementById('hw').textContent)" data-t="copy">Copy for a bug report</button></section>
+<section id="sys"><div class="card" style="margin-bottom:12px"><img src="/logo" alt="" style="height:44px"><p id="about"></p>
+<p class="mut"><span data-t="license">Licensed under the Apache License 2.0.</span> <span data-t="tribute">The name is a tribute to the song "Sensorium" by Epica.</span></p>
+<p><a href="https://github.com/andreacolma/sensorium" target="_blank" rel="noopener">github.com/andreacolma/sensorium</a> · <a href="https://www.andreacolma.it/projects/sensorium" target="_blank" rel="noopener">andreacolma.it</a></p></div><pre id="hw"></pre><button class="b s" onclick="navigator.clipboard.writeText(document.getElementById('hw').textContent)" data-t="copy">Copy for a bug report</button></section>
 </main>
+<footer>Powered by <a href="https://www.andreacolma.it/projects/sensorium" target="_blank" rel="noopener">Sensorium</a> · andreacolma.it</footer>
 <script>
 const $=i=>document.getElementById(i);let L={},auth='',st=null,cfg=null;
 const t=(k,d)=>L[k]||d;
@@ -126,7 +140,7 @@ async function login(){auth='Basic '+btoa('admin:'+$('pw').value);const r=await 
  if(r.ok){ss('auth',auth);showLogin(false);openSet()}else{auth='';alert(t('bad_pw','Wrong password'))}}
 async function openSet(){if(!auth){showLogin(true);return}try{const r=await api('/api/v1/config');cfg=await r.json();showLogin(false);fill()}catch(e){}}
 function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$('c_log_s').value=cfg.log_s;$('c_tz').value=cfg.tz;$('c_ntp').value=cfg.ntp;
- $('c_ssid').value=cfg.wifi.ssid;$('c_ap_only').checked=cfg.wifi.ap_only;$('c_page_s').value=cfg.display.page_s;$('c_bright').value=cfg.display.bright;$('c_rot').value=cfg.display.rot;
+ $('c_ssid').value=cfg.wifi.ssid;$('c_ap_only').checked=cfg.wifi.ap_only;$('c_page_s').value=cfg.display.page_s;$('c_bright').value=cfg.display.bright;$('c_deg').value=((cfg.display.rot-1)&3)*90;$('c_mirror').checked=!!(cfg.display.rot&4);$('tmsg').textContent=cfg.touch.ok?'':t('touch_needed','Touch is not calibrated for this rotation.');fillTheme();
  $('c_i2c_khz').value=cfg.i2c.khz;$('c_i2c_swap').checked=cfg.i2c.swap;
  $('sensl').innerHTML=cfg.sensors.length?cfg.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)}`).join('<br>'):t('none','none');
  const ids=(st&&st.ch)||[];const nv=v=>v===null||v===undefined?'':v;
@@ -136,9 +150,9 @@ function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$(
  fetch('/api/v1/lang').then(r=>r.json()).then(j=>$('lcur').textContent=j.name||j.lang)}
 async function post(u,b){const r=await api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
 async function saveCfg(){const b={name:$('c_name').value,sample_s:+$('c_sample_s').value,log_s:+$('c_log_s').value,tz:$('c_tz').value,ntp:$('c_ntp').value,
- wifi:{ssid:$('c_ssid').value,ap_only:$('c_ap_only').checked},display:{page_s:+$('c_page_s').value,bright:+$('c_bright').value,rot:+$('c_rot').value},
+ wifi:{ssid:$('c_ssid').value,ap_only:$('c_ap_only').checked},display:{page_s:+$('c_page_s').value,bright:+$('c_bright').value,rot:(((+$('c_deg').value/90)+1)&3)|($('c_mirror').checked?4:0)},theme:palChanged()?'custom':$('c_theme').value,pal:curPal(),
  i2c:{khz:+$('c_i2c_khz').value,swap:$('c_i2c_swap').checked}};if($('c_pass').value)b.wifi.pass=$('c_pass').value;
- const r=await post('/api/v1/config',b);msg(r.reboot?t('saved_reboot','Saved. Reboot to apply network or bus changes.'):t('saved','Saved.'))}
+ const r=await post('/api/v1/config',b);await loadTheme();document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now());msg(r.reboot?t('saved_reboot','Saved. Reboot to apply network or bus changes.'):t('saved','Saved.'))}
 async function saveCh(){const ch={};const num=v=>v.trim()===''?null:parseFloat(v);
  document.querySelectorAll('#cht tr[data-id]').forEach(r=>{const i=r.querySelectorAll('input');ch[r.dataset.id]={name:i[0].value,cal_g:num(i[1].value)??1,cal_o:num(i[2].value)??0,
  wl:num(i[3].value),wh:num(i[4].value),al:num(i[5].value),ah:num(i[6].value),log:i[7].checked}});await post('/api/v1/config',{ch});msg(t('saved','Saved.'))}
@@ -152,8 +166,23 @@ async function delLang(){await api('/api/v1/lang',{method:'DELETE'});location.re
 async function exp(s){const r=await api('/api/v1/config/export'+(s?'?secrets=1':''));const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(cfg?cfg.name:'config')+'_config.json';a.click()}
 async function imp(){const f=$('cfile').files[0];if(!f)return;const j=JSON.parse(await f.text());delete j.name;const r=await post('/api/v1/config',j);msg(r.reboot?t('saved_reboot','Saved. Reboot to apply.'):t('saved','Saved.'))}
 async function reboot(){if(confirm(t('confirm_reboot','Reboot the device?'))){await api('/api/v1/reboot',{method:'POST'});msg(t('rebooting','Rebooting...'))}}
-async function loadHw(){const r=await fetch('/api/v1/hw');const j=await r.json();$('hw').textContent=JSON.stringify(j,null,2);$('prod').textContent=j.product+' '+j.fw;
+async function loadHw(){const r=await fetch('/api/v1/hw');const j=await r.json();$('hw').textContent=JSON.stringify(j,null,2);$('prod').textContent='';$('about').textContent=j.product+' '+j.fw+' · '+j.chip+' · ID '+j.id;
  fetch('/api/v1/log.csv',{method:'HEAD'}).catch(()=>{});$('lsize').textContent=(j.log_kb!==undefined?j.log_kb+' KB':'')}
+let TH=null,palDirty=false;const PK=['bg','surface','line','text','muted','ring','wave1','wave2','accent'];
+function applyPal(p){const r=document.documentElement.style;r.setProperty('--bg',p.bg);r.setProperty('--card',p.surface);r.setProperty('--line',p.line);r.setProperty('--tx',p.text);r.setProperty('--mut',p.muted);r.setProperty('--acc',p.accent)}
+async function loadTheme(){try{TH=await (await fetch('/api/v1/theme')).json();applyPal(TH.pal)}catch(e){}}
+function palOf(id){const x=TH.themes.find(z=>z.id===id);return x?x.pal:TH.pal}
+function fillTheme(){if(!TH)return;const s=$('c_theme');s.innerHTML=TH.themes.map(x=>`<option value="${x.id}">${x.name}</option>`).join('')+`<option value="custom">${t('custom','Custom')}</option>`;s.value=TH.id;palDirty=false;drawPal(TH.pal);
+ s.onchange=()=>{if(s.value!=='custom'){palDirty=false;drawPal(palOf(s.value));applyPal(palOf(s.value))}}}
+function drawPal(p){$('palg').innerHTML=PK.map(k=>`<div><label>${t('pal_'+k,k)}</label><input type="color" data-k="${k}" value="${p[k]}"></div>`).join('');
+ document.querySelectorAll('#palg input').forEach(i=>i.oninput=()=>{palDirty=true;applyPal(curPal())})}
+function curPal(){const o={};document.querySelectorAll('#palg input').forEach(i=>o[i.dataset.k]=i.value);return o}
+function palChanged(){return palDirty||$('c_theme').value==='custom'}
+async function touchCal(){await api('/api/v1/touch/calibrate',{method:'POST'});msg(t('touch_go','Touch the four targets on the display.'))}
+async function upLogo(){const f=$('lgfile').files[0];if(!f)return;const fd=new FormData();fd.append('logo',f,f.name);const r=await api('/api/v1/logo',{method:'POST',body:fd});
+ if(r.ok){document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now());msg(t('saved','Saved.'))}else msg(t('logo_bad','Logo refused: SVG or PNG, max 32 KB.'))}
+async function delLogo(){await api('/api/v1/logo',{method:'DELETE'});document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now())}
+loadTheme();
 auth=sg('auth');
 fetch('/api/v1/lang').then(r=>r.json()).then(j=>{L=j.web||{};tr()}).catch(()=>{});
 poll();loadHw();setInterval(poll,2000);setInterval(()=>{if($('chart').classList.contains('on'))loadChart()},60000);

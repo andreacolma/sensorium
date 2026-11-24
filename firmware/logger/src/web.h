@@ -5,3 +5,4 @@
 // Lettura libera; modifiche protette da password (utente "admin", password del dispositivo).
 void webBegin();
 void webLoop();
+extern bool requestTouchCal;

@@ -20,6 +20,8 @@ const U = {
     d_which: 'Which one looks most like what you see on the board?', d_inv: 'Colours inverted', d_bgr: 'Red and blue swapped', d_rot180: 'Upside down', d_mirror: 'Mirrored',
     d_rot90: 'Rotated 90°', d_cut: 'Cut off, shifted or with noise', d_blank: 'White, black or only noise', d_fail: 'The display could not be configured. You can continue: the logger also works without it (headless).',
     d_none: 'No display found: headless mode. Display checks are skipped.',
+    st_orient: 'Orientation', o_q: 'Hold the board the way you will use it (or as it will sit in its case). Rotate the picture until the arrow "UP" points up.',
+    o_ok: 'This is the right way up', theme_q: 'Colour theme',
     bl_q: 'Did the screen dim and come back?', t_hint: 'Touch the target on the board screen with a fingertip or a stylus.', t_waiting: 'Waiting for touch',
     t_test: 'Now touch anywhere on the board: the dot here must follow your finger.', t_ok: 'Works', t_redo: 'Not precise, calibrate again',
     led_q: 'Did the LED on the back show red, green and blue, in this order?', ldr_hint: 'Cover the small light sensor next to the display with a finger.',
@@ -51,6 +53,8 @@ const U = {
     d_which: 'Quale somiglia di più a quello che vedi sulla scheda?', d_inv: 'Colori invertiti', d_bgr: 'Rosso e blu scambiati', d_rot180: 'Capovolta', d_mirror: 'Specchiata',
     d_rot90: 'Ruotata di 90°', d_cut: 'Tagliata, spostata o con rumore', d_blank: 'Bianca, nera o solo rumore', d_fail: 'Non è stato possibile configurare il display. Puoi continuare: il logger funziona anche senza (headless).',
     d_none: 'Nessun display trovato: modalità headless. I controlli del display vengono saltati.',
+    st_orient: 'Orientamento', o_q: 'Tieni la scheda come la userai (o come starà nel contenitore). Ruota l\'immagine finché la freccia "UP" punta verso l\'alto.',
+    o_ok: 'Il verso è giusto', theme_q: 'Tema colori',
     bl_q: 'Lo schermo si è abbassato e poi riacceso?', t_hint: 'Tocca il bersaglio sullo schermo della scheda con un dito o un pennino.', t_waiting: 'In attesa del tocco',
     t_test: 'Ora tocca un punto qualsiasi della scheda: il puntino qui deve seguire il dito.', t_ok: 'Funziona', t_redo: 'Non è preciso, ricalibra',
     led_q: 'Il LED sul retro si è acceso rosso, verde e blu, in quest\'ordine?', ldr_hint: 'Copri con un dito il piccolo sensore di luce accanto al display.',
@@ -231,6 +235,7 @@ let disp = { ctrl: 'ili9341', inv: 0, bgr: 0, rot: 1, w: 320, h: 240, tries: 0, 
 const STEP_DEFS = [
   { id: 'connect', title: 'st_connect' },
   { id: 'display', title: 'st_display', needs: () => hw && hw.display },
+  { id: 'orient', title: 'st_orient', needs: () => hw && hw.display && results.display !== 'fail' },
   { id: 'backlight', title: 'st_backlight', needs: () => hw && hw.display && results.display !== 'fail' },
   { id: 'touch', title: 'st_touch', needs: () => hw && hw.display && results.display !== 'fail' },
   { id: 'led', title: 'st_led' },
@@ -269,7 +274,7 @@ function bindSkip() { on('skip', () => next('skip')); }
 
 function render() {
   const id = STEP_DEFS[cur].id;
-  ({ connect: stConnect, display: stDisplay, backlight: stBacklight, touch: stTouch, led: stLed, ldr: stLdr,
+  ({ connect: stConnect, display: stDisplay, orient: stOrient, backlight: stBacklight, touch: stTouch, led: stLed, ldr: stLdr,
      sensors: stSensors, preset: stPreset, lang: stLang, net: stNet, done: stDone })[id]();
 }
 
@@ -350,6 +355,21 @@ async function fixDisplay(k) {
   stDisplay();
 }
 
+// --- orientamento: 0/90/180/270 gradi rispetto all'orizzontale di default (rotazione LovyanGFX 1)
+async function stOrient() {
+  const deg = ((disp.rot - 1) & 3) * 90;
+  const b = [0, 90, 180, 270].map(d => `<button class="btn${d === deg ? '' : ' sec'}" data-deg="${d}">${d}°</button>`).join('');
+  card('st_orient', `<p>${esc(u('o_q'))}</p><div class="btns">${b}</div>`, btn('ok', 'o_ok') + skipBtn());
+  document.querySelectorAll('[data-deg]').forEach(e => e.onclick = async () => {
+    disp.rot = (disp.rot & 4) | (((+e.dataset.deg / 90) + 1) & 3);
+    await cmd({ cmd: 'display', ctrl: disp.ctrl, inv: disp.inv, bgr: disp.bgr, rot: disp.rot }, null, 8000);
+    await showPattern();
+    stOrient();
+  });
+  on('ok', async () => { await cmd({ cmd: 'config_set', cfg: { display: { rot: disp.rot } } }); next('ok'); });
+  on('skip', () => next('skip'));
+}
+
 // --- retroilluminazione
 async function stBacklight() {
   card('st_backlight', `<p><b>${esc(u('bl_q'))}</b></p>`, btn('by', 'yes') + btn('bn', 'no', true) + btn('br', 'retry', true));
@@ -385,7 +405,7 @@ async function stTouch() {
     [y0, y1] = lin(avg(0, 3, 'y'), avg(1, 2, 'y'), m, W - m, W);
     [x0, x1] = lin(avg(0, 1, 'x'), avg(3, 2, 'x'), m, H - m, H);
   }
-  await cmd({ cmd: 'config_set', cfg: { touch: { x0, x1, y0, y1, swap, ok: true } } });
+  await cmd({ cmd: 'config_set', cfg: { touch: { x0, x1, y0, y1, swap, ok: true, rot: disp.rot } } });
   await cmd({ cmd: 'pattern', p: 'black' });
   const c = document.createElement('canvas'); c.width = W; c.height = H; c.className = 'scr';
   const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
@@ -479,21 +499,23 @@ async function stPreset() {
   const kinds = new Set(scanFound.filter(f => f.model).map(f => KIND[f.kind]));
   let best = presets[presets.length - 1], bestScore = 0;
   presets.forEach(p => { const s = p.match.filter(k => kinds.has(k)).length; if (s > bestScore) { bestScore = s; best = p; } });
-  let sel = best;
+  let sel = best, theme = (hw && hw.theme) || 'prezioso';
+  const THEMES = [['prezioso', 'Prezioso'], ['ambra', 'Ambra'], ['platino', 'Platino'], ['rame', 'Rame'], ['mono', ul === 'it' ? 'Monocromo' : 'Mono']];
   const L = p => p.name[ul] || p.name.en, D = p => p.desc[ul] || p.desc.en;
   const draw = () => {
     card('p_title', `<p class="mut">${esc(u('p_hint'))}</p>
       <div id="pl">${presets.map(p => `<div class="preset${p === sel ? ' on' : ''}" data-id="${p.id}"><b>${esc(L(p))}</b><br><span class="mut">${esc(D(p))}</span></div>`).join('')}</div>
       <div class="row"><div><label>${esc(u('dev_name'))}</label><input id="pn" value="${esc(hw.name)}"></div><div></div>
       <div><label>${esc(u('sample_s'))}</label><input id="ps" type="number" min="1" value="${sel.sample_s}"></div>
-      <div><label>${esc(u('log_s'))}</label><input id="pg" type="number" min="1" value="${sel.log_s}"></div></div>
+      <div><label>${esc(u('log_s'))}</label><input id="pg" type="number" min="1" value="${sel.log_s}"></div>
+      <div><label>${esc(u('theme_q'))}</label><select id="pt">${THEMES.map(t => `<option value="${t[0]}"${t[0] === theme ? ' selected' : ''}>${t[1]}</option>`).join('')}</select></div></div>
       ${channels.length ? `<label>${esc(u('ch_names'))}</label><table>${channels.map(c => `<tr><td class="mut">${esc(c.id)}</td><td><input data-ch="${esc(c.id)}" placeholder="${esc(c.name)}"></td></tr>`).join('')}</table>` : ''}`,
       btn('ap', 'apply') + skipBtn());
-    document.querySelectorAll('.preset').forEach(e => e.onclick = () => { sel = presets.find(p => p.id === e.dataset.id); draw(); });
+    document.querySelectorAll('.preset').forEach(e => e.onclick = () => { theme = $('pt').value; sel = presets.find(p => p.id === e.dataset.id); draw(); });
     on('ap', async () => {
       const ch = {};
       document.querySelectorAll('[data-ch]').forEach(i => { if (i.value.trim()) ch[i.dataset.ch] = { name: i.value.trim() }; });
-      const cfg = { name: $('pn').value.trim() || hw.name, sample_s: +$('ps').value || sel.sample_s, log_s: +$('pg').value || sel.log_s, display: { page_s: sel.page_s } };
+      const cfg = { name: $('pn').value.trim() || hw.name, sample_s: +$('ps').value || sel.sample_s, log_s: +$('pg').value || sel.log_s, display: { page_s: sel.page_s }, theme: $('pt').value };
       if (Object.keys(ch).length) cfg.ch = ch;
       await cmd({ cmd: 'config_set', cfg });
       hw.name = cfg.name;

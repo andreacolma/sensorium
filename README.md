@@ -5,7 +5,7 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 
 *The name is a tribute to the song "Sensorium" by Epica.*
 
-> Status: **v0.1.0, first build**. Tested to compile with arduino-esp32 3.3.4. Hardware testing in progress.
+> Status: **v0.2.0**. Tested to compile with arduino-esp32 3.3.4. Hardware testing in progress.
 
 ## What it does
 
@@ -17,6 +17,8 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 - **Web page** on the device: dashboard, charts, log download, settings, channel calibration and thresholds, config export/import.
 - **Works offline**: access point mode with captive portal, time taken from your phone or browser.
 - **REST API** (`/api/v1/...`) and a documented serial protocol (`docs/PROTOCOL.md`).
+- Five colour themes (Prezioso by default, Ambra, Platino, Rame, Mono) plus a palette editor; custom logo upload (SVG/PNG, max 32 KB).
+- Display rotation 0/90/180/270° (and mirrored), touch calibration from the setup, from the web page or by holding BOOT for 3 s.
 - English by default; one extra language file can be loaded (Italian included).
 
 ### Supported sensors (v0.1)
@@ -58,6 +60,10 @@ cd installer && python3 -m http.server 8000   # then open http://localhost:8000
 ## More info
 
 Project page, articles and updates: https://www.andreacolma.it/projects/sensorium
+
+## Logo
+
+`assets/` holds the logo in every theme. The wordmark is Allura (SIL Open Font License 1.1) converted to outlines with `tools/make_logo.py`, so it needs no font at runtime.
 
 ## License
 

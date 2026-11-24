@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include "theme.h"
 
 #define MAX_SENSORS   12
 #define MAX_CHANNELS  32
@@ -35,7 +36,10 @@ struct Config {
   uint16_t log_s = 60;
   // display
   struct { char ctrl[10] = "auto"; uint8_t inv = 0, bgr = 0, rot = 1, page_s = 8, bright = 200; bool verified = false; } disp;
-  struct { int16_t x0 = 0, x1 = 4095, y0 = 0, y1 = 4095; bool swap = false, ok = false; } touch;
+  struct { int16_t x0 = 0, x1 = 4095, y0 = 0, y1 = 4095; bool swap = false, ok = false; uint8_t rot = 1; } touch;
+  // tema colori: id di un tema predefinito oppure "custom" (usa pal)
+  char theme[12] = "prezioso";
+  Palette pal = { { 0x151513, 0x201F1B, 0x302D27, 0xE9E1CF, 0xA39A86, 0xC9A96A, 0xE7D3A0, 0xB8924F, 0xC9A96A } };
   // sensori e canali
   SensorCfg sensors[MAX_SENSORS]; uint8_t nSensors = 0;
   bool sensors_auto = true;       // se true, ad ogni avvio rileva i sensori

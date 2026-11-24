@@ -8,10 +8,13 @@
 #include "serialproto.h"
 #include "display.h"
 #include "i18n.h"
+#include "theme.h"
 #include <WebServer.h>
 #include <LittleFS.h>
 
 static WebServer server(80);
+bool requestTouchCal = false;     // eseguita dal loop principale, non dentro la richiesta HTTP
+#define LOGO_MAX (32 * 1024)
 static bool pendingReboot = false;
 static uint32_t rebootAt = 0;
 
@@ -105,8 +108,9 @@ static void hConfigPost() {
   if (!parseBody(in)) { server.send(400, "application/json", "{\"error\":\"json\"}"); return; }
   bool rb = configFromJson(in.as<JsonVariantConst>());
   bool ok = configSave();
-  if (!in["ch"].isNull() || !in["sensors"].isNull()) { sensorsBuild(); logBegin(); uiBegin(); }
+  if (!in["ch"].isNull() || !in["sensors"].isNull()) { sensorsBuild(); logBegin(); }
   displayApply();
+  uiBegin();
   JsonDocument d; d["ok"] = ok; d["reboot"] = rb;
   sendJson(d);
 }
@@ -166,6 +170,54 @@ static void hLogin() {
 
 static void hReboot() { if (!requireAuth()) return; server.send(200, "application/json", "{\"ok\":true}"); scheduleReboot(); }
 
+static void hTheme() { JsonDocument d; themeToJson(d.to<JsonObject>()); sendJson(d); }
+
+static void hLogo() {
+  server.sendHeader("Cache-Control", "no-cache");
+  if (LittleFS.exists("/logo.svg")) { File f = LittleFS.open("/logo.svg", "r"); server.streamFile(f, "image/svg+xml"); f.close(); return; }
+  if (LittleFS.exists("/logo.png")) { File f = LittleFS.open("/logo.png", "r"); server.streamFile(f, "image/png"); f.close(); return; }
+  server.send(200, "image/svg+xml", logoSvg(themePalette()));
+}
+
+// logo personalizzato: SVG o PNG, al massimo 32 KB, nella memoria del log
+static File upFile; static bool upOk = false; static size_t upSize = 0; static String upPath;
+static void hLogoUpload() {
+  HTTPUpload& up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    String fn = up.filename; fn.toLowerCase();
+    bool svg = fn.endsWith(".svg"), png = fn.endsWith(".png");
+    upOk = server.authenticate("admin", adminPass) && (svg || png);
+    upSize = 0;
+    if (upOk) {
+      LittleFS.remove("/logo.svg"); LittleFS.remove("/logo.png");
+      upPath = svg ? "/logo.svg" : "/logo.png";
+      upFile = LittleFS.open(upPath, "w");
+      upOk = (bool)upFile;
+    }
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (!upOk || !upFile) return;
+    upSize += up.currentSize;
+    if (upSize > LOGO_MAX) { upOk = false; upFile.close(); LittleFS.remove(upPath); return; }
+    upFile.write(up.buf, up.currentSize);
+  } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
+    if (upFile) upFile.close();
+  }
+}
+static void hLogoDone() {
+  if (!upOk) { server.send(400, "application/json", "{\"ok\":false,\"error\":\"svg/png, max 32 KB, admin\"}"); return; }
+  server.send(200, "application/json", String("{\"ok\":true,\"bytes\":") + upSize + "}");
+}
+static void hLogoDelete() {
+  if (!requireAuth()) return;
+  LittleFS.remove("/logo.svg"); LittleFS.remove("/logo.png");
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+static void hTouchCal() {
+  if (!requireAuth()) return;
+  requestTouchCal = true;
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
 static void hRoot() {
   server.sendHeader("Content-Encoding", "identity");
   server.send_P(200, "text/html", WEB_UI);
@@ -188,6 +240,11 @@ void webBegin() {
   server.on("/api/v1/time", HTTP_POST, hTime);
   server.on("/api/v1/login", HTTP_POST, hLogin);
   server.on("/api/v1/reboot", HTTP_POST, hReboot);
+  server.on("/api/v1/theme", HTTP_GET, hTheme);
+  server.on("/logo", HTTP_GET, hLogo);
+  server.on("/api/v1/logo", HTTP_POST, hLogoDone, hLogoUpload);
+  server.on("/api/v1/logo", HTTP_DELETE, hLogoDelete);
+  server.on("/api/v1/touch/calibrate", HTTP_POST, hTouchCal);
   // captive portal: qualunque altro indirizzo porta alla pagina principale
   server.onNotFound([]() {
     if (netIsAP()) { server.sendHeader("Location", "http://192.168.4.1/"); server.send(302, "text/plain", ""); }

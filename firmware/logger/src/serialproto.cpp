@@ -8,6 +8,7 @@
 #include "netmgr.h"
 #include "i2cbus.h"
 #include "i18n.h"
+#include "theme.h"
 #include <LittleFS.h>
 #include <esp_chip_info.h>
 #include <WiFi.h>
@@ -54,9 +55,11 @@ void hwToJson(JsonDocument& doc) {
     d["w"] = lcdWidth(); d["h"] = lcdHeight();
     d["inv"] = cfg.disp.inv; d["bgr"] = cfg.disp.bgr; d["rot"] = cfg.disp.rot;
     d["verified"] = cfg.disp.verified;
+    d["deg"] = ((cfg.disp.rot - 1) & 3) * 90; d["mirror"] = (cfg.disp.rot & 4) != 0;
   } else doc["display"] = nullptr;
   doc["touch"] = "XPT2046";
   doc["touch_cal"] = cfg.touch.ok;
+  doc["theme"] = cfg.theme;
   doc["sd"] = nullptr;      // microSD: in arrivo nella v0.2
   JsonObject i = doc["i2c"].to<JsonObject>();
   i["sda"] = i2cSda(); i["scl"] = i2cScl(); i["khz"] = cfg.i2c_khz; i["recoveries"] = i2cRecoveries;
@@ -117,7 +120,10 @@ static void handle(JsonDocument& in) {
     if (in["ctrl"].is<const char*>() && strcmp(cfg.disp.ctrl, in["ctrl"])) { strlcpy(cfg.disp.ctrl, in["ctrl"], sizeof(cfg.disp.ctrl)); reinit = true; }
     if (in["bgr"].is<int>() && cfg.disp.bgr != in["bgr"].as<int>()) { cfg.disp.bgr = in["bgr"]; reinit = true; }
     if (in["inv"].is<int>()) cfg.disp.inv = in["inv"];
-    if (in["rot"].is<int>()) cfg.disp.rot = in["rot"].as<int>() & 7;
+    if (in["rot"].is<int>()) {
+      cfg.disp.rot = in["rot"].as<int>() & 7;
+      if (cfg.touch.ok && cfg.touch.rot != cfg.disp.rot) cfg.touch.ok = false;   // va ricalibrato
+    }
     if (reinit) displayBegin(); else displayApply();
     displayShowPattern(TP_CORNERS);
     ack(cmd, true);
@@ -167,7 +173,14 @@ static void handle(JsonDocument& in) {
     bool ok = configSave();
     if (!in["cfg"]["sensors"].isNull() || !in["cfg"]["ch"].isNull()) { sensorsBuild(); logBegin(); }
     displayApply();
+    if (!displayInTest()) uiBegin();
     JsonDocument d; d["evt"] = "ack"; d["cmd"] = cmd; d["ok"] = ok; d["reboot"] = rb;
+    protoEvt(d);
+    return;
+  }
+  if (!strcmp(cmd, "touch_cal")) { ack(cmd, touchCalibrateOnDevice()); return; }
+  if (!strcmp(cmd, "theme_get")) {
+    JsonDocument d; d["evt"] = "theme"; themeToJson(d["theme"].to<JsonObject>());
     protoEvt(d);
     return;
   }

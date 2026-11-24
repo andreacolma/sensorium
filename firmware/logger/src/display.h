@@ -18,6 +18,10 @@ void displayBacklightTest();         // dissolvenza giu' e su (bloccante ~2 s)
 bool displayInTest();
 void displayEndTest();
 
+// schermata di avvio con il logo; calibrazione del touch guidata sul display (bloccante, max ~2 min)
+void displaySplash();
+bool touchCalibrateOnDevice();
+
 // interfaccia normale
 void uiBegin();
 void uiLoop();                       // chiamare spesso; gestisce pagine, touch, aggiornamenti
