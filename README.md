@@ -33,6 +33,54 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 
 Coming next: BME280, MQTT with Home Assistant discovery, WebSocket live data, signed OTA updates, microSD logging, more boards.
 
+## Is Sensorium the right tool for you?
+
+An honest comparison with well-known open-source firmwares, so you can tell
+quickly whether you are in the right place. They are excellent projects:
+for many jobs one of them is the better choice.
+
+| | Sensorium | ESPHome | Tasmota | ESPEasy |
+|---|:-:|:-:|:-:|:-:|
+| Long-term log stored on the device, CSV export | ✅ | ❌ ¹ | 🟡 ² | 🟡 ³ |
+| History charts in the device web page | ✅ | ❌ ¹ | 🟡 ² | ❌ |
+| Works standalone, no server or Home Assistant | ✅ | 🟡 | ✅ | ✅ |
+| No YAML, no compiling: one binary, set up from the browser | ✅ | ❌ | ✅ | ✅ |
+| Web installer with guided hardware test (display, touch, sensors live) | ✅ | ❌ | ❌ | ❌ |
+| Ready-made touch display UI, nothing to configure | ✅ | 🟡 | 🟡 | 🟡 |
+| Automatic I²C sensor detection | ✅ | ❌ | ✅ | ❌ |
+| Calibration (gain/offset) and thresholds per channel | ✅ | ✅ | 🟡 | ✅ |
+| Stuck-sensor recovery, including power-cycling the sensors | ✅ | 🟡 ⁴ | 🟡 ⁴ | 🟡 ⁴ |
+| Number of supported sensors and devices | 🟡 a few | ✅ hundreds | ✅ hundreds | ✅ hundreds |
+| Supported boards | ❌ ESP32 CYD only (more planned) | ✅ ESP32 family, ESP8266, RP2040, nRF52, BK72xx, RTL87xx | ✅ ESP32 family, ESP8266 | ✅ ESP32 family, ESP8266 |
+| Relays, lights, motors, switches (control) | ❌ not planned: it is a logger | ✅ | ✅ | ✅ |
+| On-device automations / scripting | ❌ | ✅ | ✅ | ✅ |
+| Home Assistant integration | 🕓 MQTT discovery | ✅ native API | ✅ | 🟡 |
+| OTA updates | 🕓 | ✅ | ✅ | ✅ |
+| Battery / deep sleep | 🕓 | ✅ | ✅ | ✅ |
+| BLE, Zigbee, IR and other radios | ❌ | ✅ | ✅ | 🟡 |
+| Maturity, community, years of field use | ❌ brand new | ✅ | ✅ | ✅ |
+
+✅ yes · 🟡 partly, or with some work · ❌ no · 🕓 planned
+
+1. Designed to let Home Assistant keep the history.
+2. Possible with scripting (Berry / Scripter), not built in for sensor data.
+3. Cache Controller stores samples on flash; CSV export through a helper page.
+4. Can be built with automations or rules.
+
+In short:
+
+- You want a logger on the bench in ten minutes, with a display, charts and a
+  CSV, without Home Assistant or a server: **Sensorium**.
+- You want devices deeply integrated in Home Assistant, or to control things:
+  **ESPHome**.
+- You want to reflash off-the-shelf smart plugs, relays and lights, or you
+  like rules and scripting on the device: **Tasmota**.
+- You want a general-purpose sensor node with rules, also on ESP8266:
+  **ESPEasy**.
+
+Checked in November 2026 to the best of my knowledge. Projects evolve: if
+something here is wrong or outdated, please open an issue and it will be fixed.
+
 ## Accuracy and intended use
 
 Sensorium is a quick, cheap "lab-grade-ish" logger: good enough to understand
