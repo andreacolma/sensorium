@@ -76,7 +76,7 @@ understand. It does not switch anything on or off.
   your cable fits.
 - The CYD is a convenient, cheap and widely available board, **not the
   optimal hardware** for every job (for example long battery runs: it draws
-  milliamps even in deep sleep). A dedicated Sensorium board may follow.
+  milliamps even in deep sleep). A dedicated Sensorium board may follow, in its own repository.
 - **Other ESP32 boards (headless)**: planned. Same firmware, no display,
   configurable I²C pins, set up over serial or Wi-Fi.
 - **Other boards with an ESP32 and a display**: added one by one, once the

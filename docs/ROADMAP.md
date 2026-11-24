@@ -64,6 +64,10 @@ Two levels, from simple to extreme.
 
 ### Dedicated Sensorium board
 
+Separate repository (`sensorium-board`): KiCad sources, Gerbers, BOM and
+pick-and-place, with links to order it ready-made. Firmware stays here, the
+board becomes one more board profile.
+
 - Low-quiescent regulator, battery charger and fuel gauge, RTC with backup,
   microSD, two or more Qwiic/STEMMA QT connectors, switched sensor power,
   wake/Wi-Fi button. Optional small display. Fits a standard sealed enclosure.
