@@ -71,6 +71,17 @@ board becomes one more board profile.
 - Low-quiescent regulator, battery charger and fuel gauge, RTC with backup,
   microSD, two or more Qwiic/STEMMA QT connectors, switched sensor power,
   wake/Wi-Fi button. Fits a standard sealed enclosure.
+- Real RTC, temperature compensated (TCXO), so time stays right in the cold
+  and over long runs. Candidates: DS3231SN (about ±2 ppm 0-40 °C),
+  RV-3032-C7 (lower backup current). To be compared on datasheet and bench.
+- Generous RTC backup cell: CR2450 (about 600 mAh), holder on the top side.
+  At about 1 uA backup current that is decades; check the cell's rated
+  temperature range (lithium coin cells lose capacity well below 0 °C) and
+  pick one rated for -30/-40 °C.
+- Cold use in general: Li-ion cells must not be charged below 0 °C, so the
+  charger needs an NTC cut-off; for very cold sites consider LiFePO4 or a
+  lithium primary cell (Li-SOCl2) instead of Li-ion.
+- All components on the top side (single-side assembly).
 - Two variants:
   - **Basic**: headless, lowest cost, field logger.
   - **Low-power with e-paper display** (about 1.5-2.9"): the screen keeps the
