@@ -70,7 +70,17 @@ board becomes one more board profile.
 
 - Low-quiescent regulator, battery charger and fuel gauge, RTC with backup,
   microSD, two or more Qwiic/STEMMA QT connectors, switched sensor power,
-  wake/Wi-Fi button. Optional small display. Fits a standard sealed enclosure.
+  wake/Wi-Fi button. Fits a standard sealed enclosure.
+- Two variants:
+  - **Basic**: headless, lowest cost, field logger.
+  - **Low-power with e-paper display** (about 1.5-2.9"): the screen keeps the
+    last values, min/max, battery and time with zero power between updates,
+    readable in sunlight. Refresh only when values change enough or every
+    N minutes (a full e-paper refresh costs a few seconds and some mA);
+    partial refresh where the panel supports it. Touch not needed: one or two
+    buttons for page / Wi-Fi.
+- Firmware: an e-paper UI is a separate, minimal page set (no animations,
+  no charts at every sample), sharing the same sensor, log and config core.
 
 ## Far future (keep in mind while designing)
 
