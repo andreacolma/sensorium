@@ -1,4 +1,5 @@
 #include "serialproto.h"
+#include "ota.h"
 #include "version.h"
 #include "board.h"
 #include "config.h"
@@ -69,6 +70,7 @@ void hwToJson(JsonDocument& doc) {
   JsonObject w = doc["wd"].to<JsonObject>();
   w["on"] = cfg.wd.on; w["last"] = wdLastReason();
   doc["reset"] = resetReasonName();
+  otaToJson(doc["ota"].to<JsonObject>());
   doc["uptime"] = millis() / 1000;
   sensorsToJson(doc["sensors"].to<JsonArray>(), false);
   JsonObject n = doc["net"].to<JsonObject>();

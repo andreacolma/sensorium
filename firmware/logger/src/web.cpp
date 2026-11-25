@@ -1,4 +1,5 @@
 #include "web.h"
+#include "ota.h"
 #include "webui.h"
 #include "version.h"
 #include "config.h"
@@ -228,6 +229,48 @@ static void hLogoDone() {
   if (!upOk) { server.send(400, "application/json", "{\"ok\":false,\"error\":\"svg/png, max 32 KB, admin\"}"); return; }
   server.send(200, "application/json", String("{\"ok\":true,\"bytes\":") + upSize + "}");
 }
+// aggiornamento firmware: POST multipart con il file -ota.bin
+static bool otaOk = false; static String otaErr; static size_t otaSize = 0;
+static uint8_t otaHead[96]; static size_t otaHeadN = 0; static bool otaStarted = false;
+static void hOtaUpload() {
+  HTTPUpload& up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    otaOk = server.authenticate("admin", adminPass); otaErr = otaOk ? "" : "admin password required";
+    otaSize = 0; otaHeadN = 0; otaStarted = false;
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (!otaOk) return;
+    const uint8_t* b = up.buf; size_t n = up.currentSize;
+    if (!otaStarted) {
+      // servono i primi 80 byte per controllare l'intestazione
+      size_t k = min(n, sizeof(otaHead) - otaHeadN);
+      memcpy(otaHead + otaHeadN, b, k); otaHeadN += k; b += k; n -= k;
+      if (otaHeadN < sizeof(otaHead) && n == 0) return;
+      if (!otaUploadStart(otaHead, otaHeadN, otaErr)) { otaOk = false; return; }
+      otaStarted = true;
+      if (!otaUploadWrite(otaHead, otaHeadN)) { otaOk = false; otaErr = "write error"; return; }
+      otaSize += otaHeadN;
+    }
+    if (n && !otaUploadWrite(b, n)) { otaOk = false; otaErr = "write error"; return; }
+    otaSize += n;
+  } else if (up.status == UPLOAD_FILE_END) {
+    if (!otaOk) return;
+    if (!otaStarted && otaHeadN) {           // file piu' corto del buffer di controllo
+      if (!otaUploadStart(otaHead, otaHeadN, otaErr) || !otaUploadWrite(otaHead, otaHeadN)) { otaOk = false; return; }
+      otaStarted = true; otaSize = otaHeadN;
+    }
+    if (!otaUploadEnd(otaErr)) otaOk = false;
+  } else if (up.status == UPLOAD_FILE_ABORTED) {
+    otaUploadAbort(); otaOk = false; otaErr = "upload aborted";
+  }
+}
+static void hOtaDone() {
+  JsonDocument d;
+  d["ok"] = otaOk;
+  if (otaOk) { d["version"] = otaNewVersion(); d["bytes"] = otaSize; scheduleReboot(); }
+  else { d["error"] = otaErr.length() ? otaErr : String("no file"); otaUploadAbort(); }
+  sendJson(d, otaOk ? 200 : 400);
+}
+
 static void hLogoDelete() {
   if (!requireAuth()) return;
   LittleFS.remove("/logo.svg"); LittleFS.remove("/logo.png");
@@ -271,6 +314,7 @@ void webBegin() {
   server.on("/logo", HTTP_GET, hLogo);
   server.on("/api/v1/logo", HTTP_POST, hLogoDone, hLogoUpload);
   server.on("/api/v1/logo", HTTP_DELETE, hLogoDelete);
+  server.on("/api/v1/ota", HTTP_POST, hOtaDone, hOtaUpload);
   server.on("/api/v1/touch/calibrate", HTTP_POST, hTouchCal);
   server.on("/api/v1/sensors/power", HTTP_POST, hSensorPower);
   // captive portal: qualunque altro indirizzo porta alla pagina principale

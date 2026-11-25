@@ -21,6 +21,7 @@
 #include "src/web.h"
 #include "src/serialproto.h"
 #include "src/watchdog.h"
+#include "src/ota.h"
 #include <esp_task_wdt.h>
 
 static uint32_t lastSample = 0;
@@ -31,6 +32,7 @@ void setup() {
   Serial.begin(115200);
   delay(50);
   Serial.printf("\n%s %s\n", PRODUCT_NAME, FW_VERSION);
+  otaBootCheck();                         // firmware appena aggiornato: conta gli avvii, torna indietro se non parte
 
   boardBegin();
   configBegin();
@@ -89,6 +91,7 @@ void loop() {
   }
   uiLoop();
   wdLoop();
+  otaLoop();
 
   // calibrazione del touch: richiesta dalla pagina web, oppure tenendo premuto BOOT per 3 s
   static uint32_t bootDown = 0;

@@ -116,7 +116,12 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 
 <section id="sys"><div class="card" style="margin-bottom:12px"><img src="/logo" alt="" style="height:44px"><p id="about"></p>
 <p class="mut"><span data-t="license">Licensed under the Apache License 2.0.</span> <span data-t="tribute">The name is a tribute to the song "Sensorium" by Epica.</span></p>
-<p><a href="https://github.com/andreacolma/sensorium" target="_blank" rel="noopener">github.com/andreacolma/sensorium</a> · <a href="https://www.andreacolma.it/projects/sensorium" target="_blank" rel="noopener">andreacolma.it</a></p></div><pre id="hw"></pre><button class="b s" onclick="navigator.clipboard.writeText(document.getElementById('hw').textContent)" data-t="copy">Copy for a bug report</button></section>
+<p><a href="https://github.com/andreacolma/sensorium" target="_blank" rel="noopener">github.com/andreacolma/sensorium</a> · <a href="https://www.andreacolma.it/projects/sensorium" target="_blank" rel="noopener">andreacolma.it</a></p></div>
+<div class="card" style="margin-bottom:12px"><h3 style="margin-top:0" data-t="fw_update">Firmware update</h3>
+<p class="mut" data-t="fw_hint">Upload the sensorium-esp32-x.y.z-ota.bin file. Settings and log are kept. If the new firmware does not start, the device goes back to the previous one by itself.</p>
+<p class="mut" id="otast"></p><input type="file" id="fwfile" accept=".bin"><button class="b" onclick="upFw()" data-t="fw_go">Update</button>
+<div style="height:6px;background:var(--line);border-radius:3px;margin-top:10px"><div id="fwbar" style="height:6px;width:0;background:var(--acc);border-radius:3px"></div></div><p class="mut" id="fwmsg"></p></div>
+<pre id="hw"></pre><button class="b s" onclick="navigator.clipboard.writeText(document.getElementById('hw').textContent)" data-t="copy">Copy for a bug report</button></section>
 </main>
 <footer>Powered by <a href="https://www.andreacolma.it/projects/sensorium" target="_blank" rel="noopener">Sensorium</a> · andreacolma.it</footer>
 <script>
@@ -216,7 +221,7 @@ async function delLang(){await api('/api/v1/lang',{method:'DELETE'});location.re
 async function exp(s){const r=await api('/api/v1/config/export'+(s?'?secrets=1':''));const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(cfg?cfg.name:'config')+'_config.json';a.click()}
 async function imp(){const f=$('cfile').files[0];if(!f)return;const j=JSON.parse(await f.text());delete j.name;const r=await post('/api/v1/config',j);msg(r.reboot?t('saved_reboot','Saved. Reboot to apply.'):t('saved','Saved.'))}
 async function reboot(){if(confirm(t('confirm_reboot','Reboot the device?'))){await api('/api/v1/reboot',{method:'POST'});msg(t('rebooting','Rebooting...'))}}
-async function loadHw(){const r=await fetch('/api/v1/hw');const j=await r.json();$('hw').textContent=JSON.stringify(j,null,2);$('prod').textContent='';$('about').textContent=j.product+' '+j.fw+' · '+j.chip+' · ID '+j.id;
+async function loadHw(){const r=await fetch('/api/v1/hw');const j=await r.json();if(j.ota)$('otast').textContent=`${t('fw_running','Running')}: ${j.fw} (${j.ota.slot})`+(j.ota.trial?' · '+t('fw_trial','on trial'):'')+(j.ota.rolled_back?' · '+t('fw_rb','went back from')+' '+j.ota.rb_from:'');$('hw').textContent=JSON.stringify(j,null,2);$('prod').textContent='';$('about').textContent=j.product+' '+j.fw+' · '+j.chip+' · ID '+j.id;
  fetch('/api/v1/log.csv',{method:'HEAD'}).catch(()=>{});$('lsize').textContent=(j.log_kb!==undefined?j.log_kb+' KB':'')}
 let TH=null,palDirty=false;const PK=['bg','surface','line','text','muted','ring','wave1','wave2','accent'];
 function applyPal(p){const r=document.documentElement.style;r.setProperty('--bg',p.bg);r.setProperty('--card',p.surface);r.setProperty('--line',p.line);r.setProperty('--tx',p.text);r.setProperty('--mut',p.muted);r.setProperty('--acc',p.accent)}
@@ -233,6 +238,14 @@ async function touchCal(){await api('/api/v1/touch/calibrate',{method:'POST'});m
 async function upLogo(){const f=$('lgfile').files[0];if(!f)return;const fd=new FormData();fd.append('logo',f,f.name);const r=await api('/api/v1/logo',{method:'POST',body:fd});
  if(r.ok){document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now());msg(t('saved','Saved.'))}else msg(t('logo_bad','Logo refused: SVG or PNG, max 32 KB.'))}
 async function delLogo(){await api('/api/v1/logo',{method:'DELETE'});document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now())}
+function upFw(){const f=$('fwfile').files[0];if(!f)return;if(!auth){alert(t('login_first','Log in from Settings first'));return}
+ if(!confirm(t('fw_confirm','Update the firmware now? The device reboots at the end.')))return;
+ const fd=new FormData();fd.append('fw',f,f.name);const x=new XMLHttpRequest();x.open('POST','/api/v1/ota');x.setRequestHeader('Authorization',auth);
+ x.upload.onprogress=e=>{if(e.lengthComputable)$('fwbar').style.width=(e.loaded*100/e.total).toFixed(0)+'%'};
+ x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}
+  if(x.status==200&&j.ok){$('fwmsg').textContent=t('fw_ok','Done, rebooting into')+' '+(j.version||'')+'...';setTimeout(()=>location.reload(),15000)}
+  else{$('fwbar').style.width='0';$('fwmsg').textContent=t('fw_err','Update refused')+': '+(j.error||x.status)}};
+ x.onerror=()=>{$('fwmsg').textContent=t('fw_err','Update refused')};$('fwmsg').textContent=t('fw_sending','Uploading, do not switch off...');x.send(fd)}
 loadTheme();
 auth=sg('auth');
 fetch('/api/v1/lang').then(r=>r.json()).then(j=>{L=j.web||{};tr()}).catch(()=>{});

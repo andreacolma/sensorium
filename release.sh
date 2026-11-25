@@ -3,8 +3,8 @@
 # Uso: ./release.sh   (richiede arduino-cli con core esp32 >= 3.3 e le librerie LovyanGFX, ArduinoJson)
 set -e
 cd "$(dirname "$0")"
-VER=$(grep FW_VERSION firmware/logger/src/version.h | sed -E 's/.*"(.*)".*/\1/')
-SLUG=$(grep PRODUCT_SLUG firmware/logger/src/version.h | sed -E 's/.*"(.*)".*/\1/')
+VER=$(grep -E "^#define FW_VERSION " firmware/logger/src/version.h | sed -E 's/.*"(.*)".*/\1/')
+SLUG=$(grep -E "^#define PRODUCT_SLUG " firmware/logger/src/version.h | sed -E 's/.*"(.*)".*/\1/')
 OUT=build/esp32
 mkdir -p "$OUT" installer/firmware
 # PartitionScheme=min_spiffs serve solo al controllo della dimensione (1,9 MB):

@@ -6,7 +6,7 @@ Rough order, not a promise. Items further down are further away.
 
 - WebSocket live stream (in addition to REST)
 - MQTT + Home Assistant discovery
-- Signed online OTA, daily update check with privacy-friendly install counting (no IDs)
+- Signed OTA (manual upload from the web page exists since v0.3.2, unsigned), online update, daily update check with privacy-friendly install counting (no IDs)
 - microSD logging (optional)
 - BME280 driver
 - Headless profile for any ESP32 board: no display, I2C pins set in the

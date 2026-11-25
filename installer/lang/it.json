@@ -147,6 +147,16 @@
     "lay0": "Valori in tempo reale + grafico",
     "lay1": "2 grafici per pagina",
     "lay2": "3 grafici per pagina",
-    "lay3": "Valori, poi un grafico per pagina"
+    "lay3": "Valori, poi un grafico per pagina",
+    "fw_update": "Aggiornamento firmware",
+    "fw_hint": "Carica il file sensorium-esp32-x.y.z-ota.bin. Impostazioni e log restano. Se il nuovo firmware non parte, il dispositivo torna da solo a quello precedente.",
+    "fw_go": "Aggiorna",
+    "fw_running": "In uso",
+    "fw_trial": "in prova",
+    "fw_rb": "tornato indietro da",
+    "fw_confirm": "Aggiornare il firmware adesso? Alla fine il dispositivo si riavvia.",
+    "fw_ok": "Fatto, riavvio con la versione",
+    "fw_err": "Aggiornamento rifiutato",
+    "fw_sending": "Caricamento in corso, non spegnere..."
   }
 }
