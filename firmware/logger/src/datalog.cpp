@@ -43,6 +43,61 @@ void logBegin() {
   }
   memset(accSum, 0, sizeof(accSum)); memset(accN, 0, sizeof(accN));
   histRebuild();
+  histSeed();
+}
+
+// Ricostruisce lo storico delle ultime 24 h dal CSV, cosi' dopo un riavvio i grafici
+// non ripartono da zero. Le colonne del log sono i canali loggati nello stesso ordine
+// dello storico (la firma dei canali e' gia' stata verificata in logBegin).
+void histSeed() {
+  if (!nHist) return;
+  File f = LittleFS.open(LOG_FILE, "r");
+  if (!f) return;
+  size_t sz = f.size();
+  if (sz < 32) { f.close(); return; }
+  size_t ts0 = sz > 400 ? sz - 400 : 0;
+  f.seek(ts0);
+  String tail = f.readString();
+  tail.trim();
+  int nl = tail.lastIndexOf('\n');
+  String lastLine = nl >= 0 ? tail.substring(nl + 1) : tail;
+  uint32_t lastEp = strtoul(lastLine.c_str(), nullptr, 10);
+  if (lastEp < 1700000000UL) { f.close(); return; }
+  uint32_t lastB = lastEp / HIST_BUCKET, firstB = lastB - (HIST_POINTS - 1);
+  // parti da circa 24 h prima della fine (con margine), saltando la riga troncata
+  size_t lineLen = lastLine.length() + 2;
+  size_t need = ((size_t)HIST_POINTS * HIST_BUCKET / max<uint32_t>((uint32_t)cfg.log_s, 1u) + 4) * lineLen * 13 / 10;
+  size_t start = sz > need ? sz - need : 0;
+  f.seek(start);
+  if (start) f.readStringUntil('\n');
+  static uint8_t cnt[HIST_CH][HIST_POINTS];
+  memset(cnt, 0, sizeof(cnt));
+  int rows = 0;
+  while (f.available()) {
+    String ln = f.readStringUntil('\n');
+    const char* p = ln.c_str();
+    if (*p < '0' || *p > '9') continue;               // intestazione o riga vuota
+    uint32_t ep = strtoul(p, nullptr, 10);
+    uint32_t b = ep / HIST_BUCKET;
+    if (b < firstB || b > lastB) continue;
+    int idx = HIST_POINTS - 1 - (int)(lastB - b);
+    p = strchr(p, ','); if (!p) continue;
+    p = strchr(p + 1, ',');                          // salta epoch e data/ora
+    for (int k = 0; p && k < nHist; k++) {
+      p++;
+      if (*p && *p != ',' && *p != '\r') {
+        float v = strtof(p, nullptr);
+        uint8_t& n = cnt[k][idx];
+        hist[k][idx] = n ? hist[k][idx] + (v - hist[k][idx]) / (n + 1) : v;
+        if (n < 255) n++;
+      }
+      p = strchr(p, ',');
+    }
+    rows++;
+  }
+  f.close();
+  histLastBucket = lastB;
+  Serial.printf("[log] history rebuilt from CSV: %d rows\n", rows);
 }
 
 void histRebuild() {

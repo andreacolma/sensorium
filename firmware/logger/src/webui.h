@@ -22,6 +22,9 @@ main{padding:14px;max-width:1100px;margin:0 auto}section{display:none}section.on
 .card .n{color:var(--mut);font-size:.85em}.card .v{font-size:2em;font-weight:600;font-variant-numeric:tabular-nums}.card .u{color:var(--mut);margin-left:4px}
 .st1 .v{color:var(--warn)}.st2 .v{color:var(--al)}.st3 .v{color:var(--mut)}
 canvas{width:100%;height:320px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.cbox{margin:8px 0}.cbox .cl{display:flex;gap:10px;align-items:baseline;font-size:.9em;margin:0 2px 3px}.cbox .cl b{font-weight:600}.cbox .cl .cv{margin-left:auto;font-variant-numeric:tabular-nums}
+.cwrap{position:relative}.cwrap canvas{height:150px;display:block}.cwrap canvas.ov{position:absolute;left:0;top:0;background:none;border-color:transparent;touch-action:none}
+#chsw label{display:inline-flex;align-items:center;gap:5px;margin:4px 12px 4px 0;color:var(--tx)}.sw{display:inline-block;width:10px;height:10px;border-radius:2px}#ctime{font-variant-numeric:tabular-nums}
 label{display:block;color:var(--mut);font-size:.85em;margin:10px 0 4px}
 input,select{background:#0f1113;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:.95em;width:100%}
 input[type=checkbox]{width:auto}
@@ -41,8 +44,11 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 <main>
 <section id="dash" class="on"><div class="grid" id="cards"></div><p class="mut" id="dashmsg"></p></section>
 
-<section id="chart"><label data-t="channel">Channel</label><select id="chsel"></select>
-<p class="mut" id="chinfo"></p><canvas id="cv"></canvas><p class="mut" data-t="chart_note">Last 24 hours (5 minute averages). Download the CSV for the full log.</p></section>
+<section id="chart"><div class="row"><div><label data-t="range">Range</label><select id="crange">
+<option value="24h" data-t="r24">Last 24 hours (5 min averages)</option><option value="log" data-t="rlog">Whole log</option><option value="all" data-t="rall">Whole log + archive</option></select></div>
+<div><label>&nbsp;</label><span class="mut" id="ctime"></span></div></div>
+<div id="chsw"></div><div id="charts"></div>
+<p class="mut" data-t="chart_note2">Move over a chart (or touch it) to read all values at the same moment. Download the CSV for analysis.</p></section>
 
 <section id="log"><p><span data-t="log_size">Log size</span>: <b id="lsize">-</b></p>
 <p><a href="/api/v1/log.csv" data-t="dl_csv">Download CSV</a> &middot; <a href="/api/v1/log.csv?x=1" data-t="dl_excel">CSV for Excel (; and decimal comma)</a></p>
@@ -66,6 +72,7 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 <div><label data-t="ap_only">Access point only</label><input id="c_ap_only" type="checkbox"></div></div>
 <h3 data-t="display">Display</h3><div class="row">
 <div><label data-t="page_s">Page every (s, 0 = fixed)</label><input id="c_page_s" type="number" min="0"></div>
+<div><label data-t="layout">Display pages</label><select id="c_layout"><option value="0" data-t="lay0">Live values + chart</option><option value="1" data-t="lay1">2 charts per page</option><option value="2" data-t="lay2">3 charts per page</option><option value="3" data-t="lay3">Values, then one chart per page</option></select></div>
 <div><label data-t="bright">Brightness (0-255)</label><input id="c_bright" type="number" min="0" max="255"></div>
 <div><label data-t="rot">Rotation</label><select id="c_deg"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></div>
 <div><label data-t="theme">Colour theme</label><select id="c_theme"></select></div></div>
@@ -130,26 +137,60 @@ async function poll(){try{const r=await fetch('/api/v1/state');st=await r.json()
  const d=new Date(st.time*1000);$('clock').textContent=st.time_ok?d.toLocaleString():t('no_time','time not set');
  const g=$('cards');if(!st.ch.length){$('dashmsg').textContent=t('no_sensors','No sensors configured. Go to Settings and scan the bus.')}else $('dashmsg').textContent='';
  g.innerHTML=st.ch.map(c=>`<div class="card st${c.st}"><div class="n">${c.name}</div><span class="v">${fmt(c)}</span><span class="u">${c.unit}</span>${c.ss&&c.ss!=='ok'?`<div class="n" style="color:var(--${c.ss==='missing'?'al':'warn'})">${t('ss_'+c.ss,c.ss==='missing'?'sensor not responding':'sensor error')}</div>`:''}</div>`).join('');
- const s=$('chsel');if(s.options.length!=st.ch.filter(c=>c.log).length){s.innerHTML=st.ch.filter(c=>c.log).map(c=>`<option value="${c.id}">${c.name} [${c.unit}]</option>`).join('')}
 }catch(e){}}
-async function loadChart(){const id=$('chsel').value;if(!id)return;const r=await fetch('/api/v1/history?ch='+id);if(!r.ok)return;const h=await r.json();draw(h)}
-$('chsel').onchange=loadChart;
-function draw(h){const cv=$('cv'),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);
- x.clearRect(0,0,W,H);const p=h.pts,n=p.length,v=p.filter(a=>a!==null);if(!v.length){x.fillStyle='#9aa3ad';x.fillText(t('no_data','No data yet'),W/2-30,H/2);return}
- let mn=Math.min(...v),mx=Math.max(...v);if(mx-mn<.5){mn-=.25;mx+=.25}const pd=(mx-mn)*.08;mn-=pd;mx+=pd;
- const L0=48,T0=10,GW=W-L0-10,GH=H-T0-26;x.font='11px system-ui';x.fillStyle='#9aa3ad';x.strokeStyle='#2c323a';
- for(let k=0;k<=4;k++){const y=T0+GH*k/4,val=mx-(mx-mn)*k/4;x.beginPath();x.moveTo(L0,y);x.lineTo(L0+GW,y);x.stroke();x.fillText(val.toFixed(mx-mn<10?1:0),4,y+4)}
- for(let i=0;i<n;i++){const ts=(h.last-(n-1-i))*h.bucket;if(ts%10800)continue;const X=L0+i*GW/(n-1),d=new Date(ts*1000);
-  x.beginPath();x.moveTo(X,T0);x.lineTo(X,T0+GH);x.stroke();x.fillText(String(d.getHours()).padStart(2,'0')+':00',X-14,T0+GH+16)}
- x.strokeStyle='#f0a030';x.lineWidth=2;x.beginPath();let on=false;
- for(let i=0;i<n;i++){if(p[i]===null){on=false;continue}const X=L0+i*GW/(n-1),Y=T0+GH-(p[i]-mn)*GH/(mx-mn);on?x.lineTo(X,Y):x.moveTo(X,Y);on=true}x.stroke();
- $('chinfo').textContent=`min ${Math.min(...v).toFixed(2)} · max ${Math.max(...v).toFixed(2)}`}
+const CC=['var(--acc)','#5fb3d9','#7ccf8a','#e07a8a','#b48ee0','#e0c46a','#6ad0c4','#d99a5f'];let CD=null,HID=new Set();
+try{HID=new Set(JSON.parse(localStorage.getItem('hid')||'[]'))}catch(e){}
+function cssv(c){return c.startsWith('var(')?getComputedStyle(document.documentElement).getPropertyValue(c.slice(4,-1)).trim():c}
+function parseCsv(txt){const L=txt.split('\n').filter(l=>l.trim());if(!L.length)return null;const hd=L[0].split(',').slice(2).map(h=>{const m=h.match(/^(.*) \[(.*)\]$/);return m?{name:m[1].trim(),unit:m[2]}:{name:h.trim(),unit:''}});
+ const t=[],v=hd.map(()=>[]);for(let i=1;i<L.length;i++){const f=L[i].split(',');const e=+f[0];if(!e)continue;t.push(e);for(let k=0;k<hd.length;k++){const x=f[k+2];v[k].push(x===undefined||x===''?null:+x)}}return{t,cols:hd,v}}
+function mergeCsv(a,b){if(!a)return b;if(!b)return a;const names=[...a.cols.map(c=>c.name)];b.cols.forEach(c=>{if(!names.includes(c.name))names.push(c.name)});
+ const cols=names.map(n=>a.cols.find(c=>c.name==n)||b.cols.find(c=>c.name==n));const pick=(d,n)=>{const k=d.cols.findIndex(c=>c.name==n);return k<0?d.t.map(()=>null):d.v[k]};
+ return{t:a.t.concat(b.t),cols,v:names.map(n=>pick(a,n).concat(pick(b,n)))}}
+async function loadChart(){const r=$('crange').value;let d;
+ try{if(r=='24h'){const j=await (await fetch('/api/v1/history')).json();const n=j.ch.length?j.ch[0].pts.length:0,t=[];for(let i=0;i<n;i++)t.push((j.last-(n-1-i))*j.bucket);
+  d={t,gap:j.bucket*1.5,s:j.ch.map(c=>{const m=((st&&st.ch)||[]).find(x=>x.id==c.id)||{};return{key:c.id,name:m.name||c.id,unit:m.unit||'',v:c.pts}})}}
+ else{$('charts').innerHTML='<p class="mut">...</p>';let o=null;if(r=='all'){const x=await fetch('/api/v1/log.csv?f=old');if(x.ok)o=parseCsv(await x.text())}
+  const y=await fetch('/api/v1/log.csv');const c=y.ok?parseCsv(await y.text()):null;const m=mergeCsv(o,c);if(!m){$('charts').innerHTML='<p class="mut">'+t('no_data','No data yet')+'</p>';return}
+  const dt=m.t.slice(1).map((x,i)=>x-m.t[i]).filter(x=>x>0).sort((p,q)=>p-q);const med=dt.length?dt[dt.length>>1]:60;
+  d={t:m.t,gap:med*3,s:m.cols.map((c,k)=>({key:c.name,name:c.name,unit:c.unit,v:m.v[k]}))}}}catch(e){return}
+ CD=d;drawAll()}
+$('crange').onchange=loadChart;window.addEventListener('resize',()=>{if(CD&&$('chart').classList.contains('on'))drawAll()});
+function nice(span,W){const st=[600,1800,3600,7200,10800,21600,43200,86400,172800,604800,2592000];const max=Math.max(2,Math.floor(W/80));return st.find(s=>span/s<=max)||st[st.length-1]}
+function drawAll(){const d=CD,box=$('charts');if(!d||!d.t.length){box.innerHTML='<p class="mut">'+t('no_data','No data yet')+'</p>';return}
+ $('chsw').innerHTML=d.s.map((s,i)=>`<label><input type="checkbox" data-k="${s.key}" ${HID.has(s.key)?'':'checked'}><span class="sw" style="background:${CC[i%8]}"></span>${s.name}</label>`).join('');
+ document.querySelectorAll('#chsw input').forEach(c=>c.onchange=()=>{c.checked?HID.delete(c.dataset.k):HID.add(c.dataset.k);try{localStorage.setItem('hid',JSON.stringify([...HID]))}catch(e){}drawAll()});
+ const vis=d.s.map((s,i)=>({s,i})).filter(o=>!HID.has(o.s.key));
+ box.innerHTML=vis.map(o=>`<div class="cbox"><div class="cl"><span class="sw" style="background:${CC[o.i%8]}"></span><b>${o.s.name}</b><span class="mut">${o.s.unit}</span><span class="mut" id="mm${o.i}"></span><span class="cv" id="cv${o.i}"></span></div><div class="cwrap"><canvas id="cb${o.i}"></canvas><canvas class="ov" id="co${o.i}"></canvas></div></div>`).join('');
+ const t0=d.t[0],t1=d.t[d.t.length-1]||t0+1,dpr=window.devicePixelRatio||1;
+ vis.forEach(o=>{const cv=$('cb'+o.i),W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);
+  const ov=$('co'+o.i);ov.width=W*dpr;ov.height=H*dpr;ov.style.width=W+'px';ov.style.height=H+'px';
+  const v=o.s.v,ok=v.filter(a=>a!==null);const L0=46,T0=8,GW=W-L0-8,GH=H-T0-20;o.g={L0,T0,GW,GH,W,H};
+  x.font='11px system-ui';x.fillStyle=cssv('var(--mut)');x.strokeStyle=cssv('var(--line)');
+  if(!ok.length){x.fillText(t('no_data','No data yet'),W/2-30,H/2);o.g.none=1;return}
+  let mn=Math.min(...ok),mx=Math.max(...ok);$('mm'+o.i).textContent=`min ${mn} · max ${mx}`;if(mx-mn<.5){mn-=.25;mx+=.25}const pd=(mx-mn)*.08;mn-=pd;mx+=pd;o.g.mn=mn;o.g.mx=mx;
+  for(let k=0;k<=3;k++){const y=T0+GH*k/3,val=mx-(mx-mn)*k/3;x.beginPath();x.moveTo(L0,y);x.lineTo(L0+GW,y);x.stroke();x.fillText(val.toFixed(mx-mn<10?1:0),4,y+4)}
+  const span=t1-t0,step=nice(span,GW);const off=new Date(t0*1000).getTimezoneOffset()*60;
+  for(let ts=Math.ceil((t0-off)/step)*step+off;ts<=t1;ts+=step){const X=L0+(ts-t0)*GW/(span||1),dd=new Date(ts*1000);x.beginPath();x.moveTo(X,T0);x.lineTo(X,T0+GH);x.stroke();
+   const hm=String(dd.getHours()).padStart(2,'0')+':'+String(dd.getMinutes()).padStart(2,'0'),dm=dd.getDate()+'/'+(dd.getMonth()+1);x.fillText(step>=86400||hm=='00:00'&&span>86400?dm:hm,X-14,T0+GH+14)}
+  x.strokeStyle=cssv(CC[o.i%8]);x.lineWidth=1.6;x.beginPath();let on=false,pt=0;
+  for(let i=0;i<v.length;i++){if(v[i]===null||(on&&d.t[i]-pt>d.gap)){on=false;if(v[i]===null)continue}const X=L0+(d.t[i]-t0)*GW/(span||1),Y=T0+GH-(v[i]-mn)*GH/(mx-mn);on?x.lineTo(X,Y):x.moveTo(X,Y);on=true;pt=d.t[i]}x.stroke();
+  const mv=e=>{const r=ov.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;cross(t0+(cx-L0)*(span||1)/GW,vis,t0,span)};
+  ov.onpointermove=mv;ov.onpointerdown=mv;ov.onpointerleave=()=>cross(null,vis,t0,span)});
+ cross(null,vis,t0,t1-t0)}
+function near(ts){const T=CD.t;let lo=0,hi=T.length-1;while(hi-lo>1){const m=(lo+hi)>>1;T[m]<ts?lo=m:hi=m}return Math.abs(T[lo]-ts)<=Math.abs(T[hi]-ts)?lo:hi}
+function cross(ts,vis,t0,span){const dpr=window.devicePixelRatio||1;let k=ts===null?-1:near(ts);
+ if(k>=0&&(ts<t0||ts>t0+span))k=-1;$('ctime').textContent=k>=0?new Date(CD.t[k]*1000).toLocaleString():'';
+ vis.forEach(o=>{const ov=$('co'+o.i);if(!ov||!o.g)return;const x=ov.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,o.g.W,o.g.H);const v=o.s.v,el=$('cv'+o.i);
+  if(k<0){let j=v.length-1;while(j>=0&&v[j]===null)j--;el.textContent=j>=0?v[j]+' '+o.s.unit:'';return}
+  const g=o.g,X=g.L0+(CD.t[k]-t0)*g.GW/(span||1);x.strokeStyle=cssv('var(--tx)');x.globalAlpha=.5;x.beginPath();x.moveTo(X,g.T0);x.lineTo(X,g.T0+g.GH);x.stroke();x.globalAlpha=1;
+  if(v[k]!==null&&!g.none){const Y=g.T0+g.GH-(v[k]-g.mn)*g.GH/(g.mx-g.mn);x.fillStyle=cssv(CC[o.i%8]);x.beginPath();x.arc(X,Y,3.5,0,7);x.fill()}
+  el.textContent=v[k]===null?'--':v[k]+' '+o.s.unit})}
 function showLogin(s){$('login').style.display=s?'block':'none';$('setf').style.display=s?'none':'block'}
 async function login(){auth='Basic '+btoa('admin:'+$('pw').value);const r=await fetch('/api/v1/login',{method:'POST',headers:{Authorization:auth}});
  if(r.ok){ss('auth',auth);showLogin(false);openSet()}else{auth='';alert(t('bad_pw','Wrong password'))}}
 async function openSet(){if(!auth){showLogin(true);return}try{const r=await api('/api/v1/config');cfg=await r.json();showLogin(false);fill()}catch(e){}}
 function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$('c_log_s').value=cfg.log_s;$('c_tz').value=cfg.tz;$('c_ntp').value=cfg.ntp;
- $('c_ssid').value=cfg.wifi.ssid;$('c_ap_only').checked=cfg.wifi.ap_only;$('c_page_s').value=cfg.display.page_s;$('c_bright').value=cfg.display.bright;$('c_deg').value=((cfg.display.rot-1)&3)*90;$('c_mirror').checked=!!(cfg.display.rot&4);$('tmsg').textContent=cfg.touch.ok?'':t('touch_needed','Touch is not calibrated for this rotation.');fillTheme();
+ $('c_ssid').value=cfg.wifi.ssid;$('c_ap_only').checked=cfg.wifi.ap_only;$('c_page_s').value=cfg.display.page_s;$('c_layout').value=cfg.display.layout||0;$('c_bright').value=cfg.display.bright;$('c_deg').value=((cfg.display.rot-1)&3)*90;$('c_mirror').checked=!!(cfg.display.rot&4);$('tmsg').textContent=cfg.touch.ok?'':t('touch_needed','Touch is not calibrated for this rotation.');fillTheme();
  $('c_i2c_khz').value=cfg.i2c.khz;$('c_i2c_swap').checked=cfg.i2c.swap;$('c_pwr_pin').value=cfg.i2c.pwr_pin;$('c_pwr_high').checked=cfg.i2c.pwr_high;$('c_pwr_off_ms').value=cfg.i2c.pwr_off_ms;$('c_wd_on').checked=cfg.wd.on;$('c_wd_data').value=cfg.wd.data_min;$('c_wd_wifi').value=cfg.wd.wifi_min;
  $('sensl').innerHTML=cfg.sensors.length?cfg.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)}`).join('<br>'):t('none','none');fetch('/api/v1/hw').then(r=>r.json()).then(h=>{$('sensl').innerHTML=h.sensors.length?h.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)} · <b style="color:var(--${s.state==='ok'?'ok':s.state==='missing'?'al':'warn'})">${t('ss_'+s.state,s.state)}</b> · ${s.reads} ${t('reads','reads')}, ${s.errors} ${t('errors','errors')}, ${s.recoveries} ${t('recoveries','recoveries')}`).join('<br>')+`<br><span class="mut">${t('power_cycles','Power cycles')}: ${h.i2c.power_cycles} · ${t('bus_recoveries','Bus recoveries')}: ${h.i2c.recoveries}</span>`:t('none','none')})
  const ids=(st&&st.ch)||[];const nv=v=>v===null||v===undefined?'':v;
@@ -159,7 +200,7 @@ function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$(
  fetch('/api/v1/lang').then(r=>r.json()).then(j=>$('lcur').textContent=j.name||j.lang)}
 async function post(u,b){const r=await api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
 async function saveCfg(){const b={name:$('c_name').value,sample_s:+$('c_sample_s').value,log_s:+$('c_log_s').value,tz:$('c_tz').value,ntp:$('c_ntp').value,
- wifi:{ssid:$('c_ssid').value,ap_only:$('c_ap_only').checked},display:{page_s:+$('c_page_s').value,bright:+$('c_bright').value,rot:(((+$('c_deg').value/90)+1)&3)|($('c_mirror').checked?4:0)},theme:palChanged()?'custom':$('c_theme').value,pal:curPal(),
+ wifi:{ssid:$('c_ssid').value,ap_only:$('c_ap_only').checked},display:{page_s:+$('c_page_s').value,layout:+$('c_layout').value,bright:+$('c_bright').value,rot:(((+$('c_deg').value/90)+1)&3)|($('c_mirror').checked?4:0)},theme:palChanged()?'custom':$('c_theme').value,pal:curPal(),
  i2c:{khz:+$('c_i2c_khz').value,swap:$('c_i2c_swap').checked,pwr_pin:+$('c_pwr_pin').value,pwr_high:$('c_pwr_high').checked,pwr_off_ms:+$('c_pwr_off_ms').value},wd:{on:$('c_wd_on').checked,data_min:+$('c_wd_data').value,wifi_min:+$('c_wd_wifi').value}};if($('c_pass').value)b.wifi.pass=$('c_pass').value;
  const r=await post('/api/v1/config',b);await loadTheme();document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now());msg(r.reboot?t('saved_reboot','Saved. Reboot to apply network or bus changes.'):t('saved','Saved.'))}
 async function saveCh(){const ch={};const num=v=>v.trim()===''?null:parseFloat(v);
@@ -195,6 +236,6 @@ async function delLogo(){await api('/api/v1/logo',{method:'DELETE'});document.qu
 loadTheme();
 auth=sg('auth');
 fetch('/api/v1/lang').then(r=>r.json()).then(j=>{L=j.web||{};tr()}).catch(()=>{});
-poll();loadHw();setInterval(poll,2000);setInterval(()=>{if($('chart').classList.contains('on'))loadChart()},60000);
+poll();loadHw();setInterval(poll,2000);setInterval(()=>{if($('chart').classList.contains('on')&&$('crange').value=='24h')loadChart()},60000);
 </script></body></html>
 )rawliteral";

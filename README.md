@@ -5,14 +5,15 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 
 *The name is a tribute to the song "Sensorium" by Epica.*
 
-> Status: **v0.3.0**. Tested to compile with arduino-esp32 3.3.4. Hardware testing in progress.
+> Status: **v0.3.1**. Tested to compile with arduino-esp32 3.3.4. Hardware testing in progress.
 
 ## What it does
 
 - **Browser install** (Chrome/Edge, Web Serial): no IDE needed.
 - **Guided hardware check**: display (colours, orientation, controller), backlight, touch calibration, RGB LED, light sensor, I2C sensors with live values.
 - **Sensor auto-detection** on the CN1 connector (GND, IO22, IO27, 3.3V) with suggested settings.
-- **Display**: auto-rotating pages (values, 24 h charts, status); tap to change page.
+- **Display**: auto-rotating pages, tap to change page. Layouts: live values + chart (default), 2 or 3 charts per page, or values then one chart per page.
+- **Charts in the web page**: all channels stacked on the same time axis with a shared cursor, to spot correlations; last 24 h, whole log, or log + archive. The 24 h history is rebuilt from the log after a reboot.
 - **Logging** to internal flash: CSV with timestamps, Excel-friendly export (`;` and decimal comma).
 - **Web page** on the device: dashboard, charts, log download, settings, channel calibration and thresholds, config export/import.
 - **Works offline**: access point mode with captive portal, time taken from your phone or browser.

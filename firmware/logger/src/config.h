@@ -40,7 +40,8 @@ struct Config {
   uint16_t sample_s = 2;
   uint16_t log_s = 60;
   // display
-  struct { char ctrl[10] = "auto"; uint8_t inv = 0, bgr = 0, rot = 1, page_s = 8, bright = 200; bool verified = false; } disp;
+  struct { char ctrl[10] = "auto"; uint8_t inv = 0, bgr = 0, rot = 1, page_s = 8, bright = 200, layout = 0; bool verified = false; } disp;
+  // layout: 0 = values + chart, 1 = 2 charts per page, 2 = 3 charts per page, 3 = classic (values pages, then one chart per page)
   struct { int16_t x0 = 0, x1 = 4095, y0 = 0, y1 = 4095; bool swap = false, ok = false; uint8_t rot = 1; } touch;
   // tema colori: id di un tema predefinito oppure "custom" (usa pal)
   char theme[12] = "prezioso";

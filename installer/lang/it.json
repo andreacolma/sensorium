@@ -35,7 +35,6 @@
     "nav_set": "Impostazioni",
     "nav_sys": "Sistema",
     "channel": "Canale",
-    "chart_note": "Ultime 24 ore (medie di 5 minuti). Per il log completo scarica il CSV.",
     "log_size": "Dimensione del log",
     "dl_csv": "Scarica CSV",
     "dl_excel": "CSV per Excel (; e virgola decimale)",
@@ -138,6 +137,16 @@
     "errors": "errori",
     "recoveries": "recuperi",
     "power_cycles": "Spegnimenti",
-    "bus_recoveries": "Sblocchi del bus"
+    "bus_recoveries": "Sblocchi del bus",
+    "range": "Intervallo",
+    "r24": "Ultime 24 ore (medie di 5 minuti)",
+    "rlog": "Tutto il log",
+    "rall": "Tutto il log + archivio",
+    "chart_note2": "Passa sopra un grafico (o toccalo) per leggere tutti i valori nello stesso istante. Per le analisi scarica il CSV.",
+    "layout": "Pagine del display",
+    "lay0": "Valori in tempo reale + grafico",
+    "lay1": "2 grafici per pagina",
+    "lay2": "3 grafici per pagina",
+    "lay3": "Valori, poi un grafico per pagina"
   }
 }

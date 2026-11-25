@@ -269,22 +269,31 @@ bool touchCalibrateOnDevice() {
 }
 
 // ---------------------------------------------------------------- UI
-enum PageKind : uint8_t { PG_SETUP, PG_VALUES, PG_CHART, PG_STATUS };
+enum PageKind : uint8_t { PG_SETUP, PG_VALUES, PG_CHART, PG_LIVE, PG_STATUS };
 struct Page { PageKind kind; uint8_t arg; };
-static Page pages[16];
+static Page pages[20];
 static uint8_t nPages = 0, curPage = 0;
 static uint32_t pageSince = 0, pauseUntil = 0, lastHeader = 0, lastTouch = 0;
 static bool dataDirty = false, graphDirty = false;
 
 static bool portrait() { return lcd.height() > lcd.width(); }
+static int chartsPerPage() { return cfg.disp.layout == 1 ? 2 : cfg.disp.layout == 2 ? 3 : 1; }
 
 static void buildPages() {
   nPages = 0;
   if (!cfg.setup_done) pages[nPages++] = { PG_SETUP, 0 };
   int vp = (nChannels + 5) / 6;
   if (vp == 0) vp = 1;
-  for (int i = 0; i < vp && nPages < 10; i++) pages[nPages++] = { PG_VALUES, (uint8_t)i };
-  for (int h = 0; h < histChannelCount() && h < 4 && nPages < 15; h++) pages[nPages++] = { PG_CHART, (uint8_t)h };
+  int nh = histChannelCount();
+  if (cfg.disp.layout == 0 && nh > 0) {
+    // valori in tempo reale + grafico di un canale, una pagina per canale
+    for (int h = 0; h < nh && nPages < 18; h++) pages[nPages++] = { PG_LIVE, (uint8_t)h };
+  } else {
+    for (int i = 0; i < vp && nPages < 10; i++) pages[nPages++] = { PG_VALUES, (uint8_t)i };
+    int per = chartsPerPage();
+    int maxCh = cfg.disp.layout == 3 ? 4 : nh;
+    for (int h = 0; h < nh && h < maxCh && nPages < 18; h += per) pages[nPages++] = { PG_CHART, (uint8_t)h };
+  }
   pages[nPages++] = { PG_STATUS, 0 };
   if (curPage >= nPages) curPage = 0;
 }
@@ -353,58 +362,129 @@ static void drawValues(uint8_t page, bool full) {
   }
 }
 
-static void drawChart(uint8_t h) {
-  int w = lcd.width(), H = lcd.height();
-  lcd.fillRect(0, 25, w, H - 25, C_BG);
-  int ci = -1;
-  for (int i = 0; i < nChannels; i++) if (!strcmp(channels[i].id, histChannelId(h))) ci = i;
+static int chanOfHist(int h) {
+  for (int i = 0; i < nChannels; i++) if (!strcmp(channels[i].id, histChannelId(h))) return i;
+  return -1;
+}
+
+// titolo del grafico: nome, valore attuale e unita'. Ridisegnato anche ad ogni campione.
+static void drawChartTitle(int h, int x, int y, int w) {
+  int ci = chanOfHist(h);
   if (ci < 0) return;
   Channel& c = channels[ci];
+  lcd.fillRect(x, y, w, 16, C_BG);
+  lcd.setFont(&fonts::Font2); lcd.setTextDatum(top_left); lcd.setTextColor(C_TEXT, C_BG);
+  lcd.drawString(c.name, x + 4, y);
+  char v[24];
+  if (c.valid) snprintf(v, sizeof(v), "%.*f %s", c.decimals, c.value, c.unit); else snprintf(v, sizeof(v), "-- %s", c.unit);
+  lcd.setTextDatum(top_right); lcd.setTextColor(stateColor(c.state), C_BG);
+  lcd.drawString(v, x + w - 4, y);
+}
+
+// un grafico delle ultime 24 h dentro il rettangolo indicato
+static void drawChartBox(int h, int x, int y, int w, int hh) {
+  lcd.fillRect(x, y, w, hh, C_BG);
+  int ci = chanOfHist(h);
+  if (ci < 0) return;
+  drawChartTitle(h, x, y, w);
   static float pts[HIST_POINTS];
   uint32_t lastB;
   histGet(h, pts, lastB);
   float mn = 1e9, mx = -1e9;
   for (int i = 0; i < HIST_POINTS; i++) if (!isnan(pts[i])) { mn = min(mn, pts[i]); mx = max(mx, pts[i]); }
-  lcd.setFont(&fonts::Font2); lcd.setTextDatum(top_left); lcd.setTextColor(C_TEXT, C_BG);
-  char t[64];
-  snprintf(t, sizeof(t), "%s [%s] - %s", c.name, c.unit, T("last24h"));
-  lcd.drawString(t, 4, 28);
-  int gx = 34, gy = 48, gw = w - gx - 4, gh = H - gy - 16;
+  bool small = hh < 100;
+  int gx = x + 30, gy = y + 18, gw = w - 30 - 4, gh = hh - 18 - (small ? 11 : 14);
   lcd.drawRect(gx - 1, gy - 1, gw + 2, gh + 2, C_LINE);
+  char t[24];
   if (mn > mx) {
-    lcd.setTextDatum(middle_center); lcd.drawString(T("no_data"), gx + gw / 2, gy + gh / 2);
+    lcd.setFont(&fonts::Font2); lcd.setTextDatum(middle_center); lcd.setTextColor(C_MUTED, C_BG);
+    lcd.drawString(T("no_data"), gx + gw / 2, gy + gh / 2);
     return;
   }
   if (mx - mn < 0.5f) { mn -= 0.25f; mx += 0.25f; }
   float pad = (mx - mn) * 0.08f; mn -= pad; mx += pad;
   lcd.setFont(&fonts::Font0); lcd.setTextColor(C_MUTED, C_BG); lcd.setTextDatum(middle_right);
-  for (int k = 0; k <= 4; k++) {
-    float v = mx - (mx - mn) * k / 4; int y = gy + gh * k / 4;
+  int nl = small ? 2 : 4;
+  for (int k = 0; k <= nl; k++) {
+    float v = mx - (mx - mn) * k / nl; int yy = gy + gh * k / nl;
     snprintf(t, sizeof(t), "%.*f", (mx - mn) < 10 ? 1 : 0, v);
-    lcd.drawString(t, gx - 3, y);
-    if (k > 0 && k < 4) for (int x = gx; x < gx + gw; x += 4) lcd.drawPixel(x, y, C_LINE);
+    lcd.drawString(t, gx - 3, constrain(yy, gy + 4, gy + gh - 4));
+    if (k > 0 && k < nl) for (int xx = gx; xx < gx + gw; xx += 4) lcd.drawPixel(xx, yy, C_LINE);
   }
-  // tacche delle ore: ogni 6 h
+  // tacche ogni 6 h
   lcd.setTextDatum(top_center);
   for (int i = 0; i < HIST_POINTS; i++) {
     time_t ts = (time_t)(lastB - (HIST_POINTS - 1 - i)) * HIST_BUCKET;
     if (ts % 21600) continue;
     struct tm tmv; localtime_r(&ts, &tmv);
-    int x = gx + i * gw / HIST_POINTS;
-    for (int y = gy; y < gy + gh; y += 3) lcd.drawPixel(x, y, C_LINE);
+    if (tmv.tm_hour % 6) continue;
+    int xx = gx + i * gw / HIST_POINTS;
+    for (int yy = gy; yy < gy + gh; yy += 3) lcd.drawPixel(xx, yy, C_LINE);
     snprintf(t, sizeof(t), "%02d", tmv.tm_hour);
-    lcd.drawString(t, x, gy + gh + 4);
+    lcd.drawString(t, xx, gy + gh + 2);
   }
   int px = -1, py = -1;
   uint16_t acc = C_ACCENT;
   for (int i = 0; i < HIST_POINTS; i++) {
     if (isnan(pts[i])) { px = -1; continue; }
-    int x = gx + i * gw / HIST_POINTS;
-    int y = gy + gh - 1 - (int)((pts[i] - mn) * (gh - 1) / (mx - mn));
-    if (px >= 0) { lcd.drawLine(px, py, x, y, acc); lcd.drawLine(px, py + 1, x, y + 1, acc); }
-    else lcd.drawPixel(x, y, acc);
-    px = x; py = y;
+    int xx = gx + i * gw / HIST_POINTS;
+    int yy = gy + gh - 1 - (int)((pts[i] - mn) * (gh - 1) / (mx - mn));
+    if (px >= 0) { lcd.drawLine(px, py, xx, yy, acc); if (!small) lcd.drawLine(px, py + 1, xx, yy + 1, acc); }
+    else lcd.drawPixel(xx, yy, acc);
+    px = xx; py = yy;
   }
+}
+
+// pagina con N grafici impilati a partire dal canale h0
+static void drawCharts(uint8_t h0, bool full) {
+  int w = lcd.width(), y0 = 25, H = lcd.height() - y0;
+  int per = chartsPerPage(), nh = histChannelCount();
+  int bh = H / per;
+  if (full) lcd.fillRect(0, y0, w, H, C_BG);
+  for (int k = 0; k < per; k++) {
+    int h = h0 + k;
+    if (h >= nh) break;
+    if (full) drawChartBox(h, 0, y0 + k * bh, w, bh - 2);
+    else drawChartTitle(h, 0, y0 + k * bh, w);
+  }
+}
+
+// riquadro compatto per la pagina "valori + grafico"
+static void drawMini(int idx, int x, int y, int w, int h, bool hl) {
+  lcd.fillRoundRect(x + 1, y + 1, w - 2, h - 2, 5, C_SURF);
+  if (hl) lcd.drawRoundRect(x + 1, y + 1, w - 2, h - 2, 5, C_ACCENT);
+  if (idx >= nChannels) return;
+  Channel& c = channels[idx];
+  lcd.setFont(&fonts::Font0); lcd.setTextDatum(top_left); lcd.setTextColor(C_MUTED, C_SURF);
+  lcd.drawString(c.name, x + 6, y + 5);
+  char v[16];
+  if (c.valid) snprintf(v, sizeof(v), "%.*f", c.decimals, c.value); else strcpy(v, "--");
+  lcd.setFont(&fonts::FreeSansBold9pt7b); lcd.setTextDatum(bottom_left);
+  lcd.setTextColor(stateColor(c.state), C_SURF);
+  lcd.drawString(v, x + 6, y + h - 5);
+  int vw = lcd.textWidth(v);
+  lcd.setFont(&fonts::Font0); lcd.setTextColor(C_MUTED, C_SURF);
+  SensorState ss = sensors[c.sensor].state;
+  if (!c.valid && ss != SS_OK) { lcd.setTextColor(ss == SS_MISSING ? TFT_RED : TFT_YELLOW, C_SURF); lcd.drawString("!", x + 10 + vw, y + h - 7); }
+  else lcd.drawString(c.unit, x + 9 + vw, y + h - 7);
+}
+
+static void drawLive(uint8_t h, bool full, bool chart) {
+  int w = lcd.width(), y0 = 25;
+  bool por = portrait();
+  int cols = por ? 2 : 3, rows = por ? 3 : 2, th = por ? 40 : 46;
+  int ci = chanOfHist(h);
+  int group = ci >= 0 ? ci / 6 : 0;
+  int tw = w / cols;
+  if (full) lcd.fillRect(0, y0, w, rows * th, C_BG);
+  for (int k = 0; k < cols * rows; k++) {
+    int idx = group * 6 + k;
+    int x = (k % cols) * tw, y = y0 + (k / cols) * th;
+    if (idx >= nChannels) { if (full) lcd.fillRect(x, y, tw, th, C_BG); continue; }
+    drawMini(idx, x, y, tw, th, idx == ci);
+  }
+  int cy = y0 + rows * th + 2;
+  if (full || chart) drawChartBox(h, 0, cy, w, lcd.height() - cy);
 }
 
 static void line(int& y, const char* k, const char* v) {
@@ -462,7 +542,8 @@ static void drawPage(bool full) {
   switch (p.kind) {
     case PG_SETUP:  if (full) drawSetup(); break;
     case PG_VALUES: drawValues(p.arg, full); break;
-    case PG_CHART:  if (full || graphDirty) drawChart(p.arg); break;
+    case PG_CHART:  drawCharts(p.arg, full || graphDirty); break;
+    case PG_LIVE:   drawLive(p.arg, full, graphDirty); break;
     case PG_STATUS: drawStatus(); break;
   }
 }
@@ -497,10 +578,14 @@ void uiLoop() {
     drawPage(true);
     return;
   }
+  if (graphDirty) {
+    PageKind k = pages[curPage].kind;
+    if (k == PG_CHART || k == PG_LIVE) drawPage(false);
+    graphDirty = false; dataDirty = false;
+  }
   if (dataDirty) {
     dataDirty = false;
-    if (pages[curPage].kind == PG_VALUES || pages[curPage].kind == PG_STATUS) drawPage(false);
+    drawPage(false);
   }
-  if (graphDirty && pages[curPage].kind == PG_CHART) { drawPage(false); graphDirty = false; }
   if (ms - lastHeader > 1000) { lastHeader = ms; drawHeader(); }
 }

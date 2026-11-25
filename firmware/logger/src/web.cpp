@@ -61,21 +61,42 @@ static void hState() {
 
 static void hHw() { JsonDocument d; hwToJson(d); sendJson(d); }
 
+// /api/v1/history?ch=<id>  -> un canale
+// /api/v1/history          -> tutti i canali dello storico, per i grafici affiancati
 static void hHistory() {
-  int h = histIndexOf(server.arg("ch").c_str());
-  if (h < 0) { server.send(404, "application/json", "{\"error\":\"channel\"}"); return; }
+  int one = server.hasArg("ch") ? histIndexOf(server.arg("ch").c_str()) : -2;
+  if (one == -1) { server.send(404, "application/json", "{\"error\":\"channel\"}"); return; }
   static float pts[HIST_POINTS];
-  uint32_t last;
-  histGet(h, pts, last);
+  uint32_t last = 0;
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "application/json", "");
   ChunkPrint cp;
-  cp.printf("{\"bucket\":%d,\"last\":%lu,\"pts\":[", HIST_BUCKET, (unsigned long)last);
-  for (int i = 0; i < HIST_POINTS; i++) {
-    if (i) cp.print(',');
-    if (isnan(pts[i])) cp.print("null"); else cp.print(pts[i], 3);
+  auto arr = [&](int h) {
+    histGet(h, pts, last);
+    cp.print('[');
+    for (int i = 0; i < HIST_POINTS; i++) {
+      if (i) cp.print(',');
+      if (isnan(pts[i])) cp.print("null"); else cp.print(pts[i], 3);
+    }
+    cp.print(']');
+  };
+  if (one >= 0) {
+    histGet(one, pts, last);
+    cp.printf("{\"bucket\":%d,\"last\":%lu,\"pts\":", HIST_BUCKET, (unsigned long)last);
+    arr(one);
+    cp.print('}');
+  } else {
+    int n = histChannelCount();
+    if (n) histGet(0, pts, last);
+    cp.printf("{\"bucket\":%d,\"last\":%lu,\"ch\":[", HIST_BUCKET, (unsigned long)last);
+    for (int h = 0; h < n; h++) {
+      if (h) cp.print(',');
+      cp.printf("{\"id\":\"%s\",\"pts\":", histChannelId(h));
+      arr(h);
+      cp.print('}');
+    }
+    cp.print("]}");
   }
-  cp.print("]}");
   cp.flush();
   server.sendContent("");
 }

@@ -23,6 +23,7 @@ const char* histChannelId(int h);
 // restituisce i punti del canale h, dal piu' vecchio al piu' recente; NaN = mancante
 int  histGet(int h, float* out, uint32_t& lastBucket);
 void histRebuild();              // dopo sensorsBuild()
+void histSeed();                 // ricarica le ultime 24 h dal CSV (all'avvio)
 
 // copia del file con conversione per Excel italiano (; e virgola decimale)
 bool logStream(Print& out, bool old, bool excel);

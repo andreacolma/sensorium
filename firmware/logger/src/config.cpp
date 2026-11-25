@@ -67,7 +67,7 @@ void configToJson(JsonDocument& doc, bool secrets) {
   doc["sample_s"] = cfg.sample_s; doc["log_s"] = cfg.log_s;
   JsonObject d = doc["display"].to<JsonObject>();
   d["ctrl"] = cfg.disp.ctrl; d["inv"] = cfg.disp.inv; d["bgr"] = cfg.disp.bgr; d["rot"] = cfg.disp.rot;
-  d["page_s"] = cfg.disp.page_s; d["bright"] = cfg.disp.bright; d["verified"] = cfg.disp.verified;
+  d["page_s"] = cfg.disp.page_s; d["bright"] = cfg.disp.bright; d["layout"] = cfg.disp.layout; d["verified"] = cfg.disp.verified;
   JsonObject t = doc["touch"].to<JsonObject>();
   t["x0"] = cfg.touch.x0; t["x1"] = cfg.touch.x1; t["y0"] = cfg.touch.y0; t["y1"] = cfg.touch.y1;
   t["swap"] = cfg.touch.swap; t["ok"] = cfg.touch.ok; t["rot"] = cfg.touch.rot;
@@ -129,6 +129,7 @@ bool configFromJson(JsonVariantConst j) {
     }
     if (d["page_s"].is<int>()) cfg.disp.page_s = constrain(d["page_s"].as<int>(), 0, 120);
     if (d["bright"].is<int>()) cfg.disp.bright = d["bright"];
+    if (d["layout"].is<int>()) cfg.disp.layout = constrain(d["layout"].as<int>(), 0, 3);
     if (d["verified"].is<bool>()) cfg.disp.verified = d["verified"];
   }
   JsonVariantConst t = j["touch"];
