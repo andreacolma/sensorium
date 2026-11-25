@@ -6,7 +6,7 @@
 <title>Sensorium – web installer</title>
 <script type="module" src="vendor/esp-web-tools/install-button.js"></script>
 <script src="vendor/qrcode/qrcode.js"></script>
-<link rel="stylesheet" href="wizard.css">
+<link rel="stylesheet" href="wizard.css?v=0.3.2">
 </head>
 <body>
 <header>
@@ -23,7 +23,7 @@
     <ol class="steps">
       <li><b data-u="s1">Install the firmware</b> <span class="mut" data-u="s1d">(skip if it is already installed)</span>
         <div class="box">
-          <esp-web-install-button manifest="manifest.json">
+          <esp-web-install-button manifest="manifest.json?v=0.3.2">
             <button slot="activate" class="btn" data-u="install">Install firmware</button>
             <span slot="unsupported" data-u="unsupported">Your browser does not support Web Serial. Use Chrome or Edge on a desktop computer.</span>
             <span slot="not-allowed" data-u="https">This page must be opened over HTTPS.</span>
@@ -47,6 +47,6 @@
 <footer class="wrap mut">
   <span data-u="footer">Open source project by Andrea Colma – Apache License 2.0</span>
 </footer>
-<script src="wizard.js"></script>
+<script src="wizard.js?v=0.3.2"></script>
 </body>
 </html>

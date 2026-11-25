@@ -36,4 +36,6 @@ cat > installer/manifest.json <<JSON
   ]
 }
 JSON
+# versione nei link di pagina, cosi' il browser non usa script o stili vecchi
+sed -i -E "s/(wizard\.(js|css))(\?v=[^\"]*)?\"/\1?v=${VER}\"/g; s/manifest=\"manifest\.json[^\"]*\"/manifest=\"manifest.json?v=${VER}\"/" installer/index.html
 echo "OK: installer/firmware/${SLUG}-esp32-${VER}.bin ($(stat -c%s installer/firmware/${SLUG}-esp32-${VER}.bin) byte)"

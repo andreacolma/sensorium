@@ -614,5 +614,11 @@ $('start').onclick = () => {
   $('intro').hidden = true; $('wiz').hidden = false;
   goto(0);
 };
-fetch('manifest.json').then(r => r.json()).then(m => { $('ver').textContent = m.version; }).catch(() => {});
+// manifest sempre fresco: evita che una cache del browser o del server faccia installare una versione vecchia
+(() => {
+  const u = 'manifest.json?t=' + Date.now();
+  const b = document.querySelector('esp-web-install-button');
+  if (b) b.setAttribute('manifest', u);
+  fetch(u, { cache: 'no-store' }).then(r => r.json()).then(m => { $('ver').textContent = m.version; }).catch(() => {});
+})();
 applyU();
