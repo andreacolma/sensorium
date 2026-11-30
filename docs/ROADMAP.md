@@ -139,22 +139,17 @@ revocable by the owner.
 
 ## Far future (keep in mind while designing)
 
-### Open environmental monitoring (citizen science)
+### Publishing to open environmental networks
 
-Anyone can build a node to a defined profile and join a network run by an
-environmental organisation. To think through when the project goes public.
+Optional, opt-in support for publishing to existing citizen-science networks
+(Sensor.Community, openSenseMap). Sensorium does not run a public network of
+its own: its relay ("Sensorium Online", working name) stays for private and
+professional use.
 
-- Node profiles: required channels (e.g. temperature, humidity, particulate
-  PM2.5/PM10), supported ones (e.g. UV), ignored ones (e.g. supply voltage).
-  The node checks it matches the profile before it can join.
 - Opt-in sharing, channel by channel; location rounded on request (privacy).
-- Before building a new network: support publishing to the existing open
-  ones (Sensor.Community, openSenseMap), so Sensorium nodes add to data that
-  is already used.
 - Drivers needed: particulate sensors on I2C (Sensirion SPS30 / SEN5x,
   Plantower PMSA003I), UV (e.g. LTR390).
-- Siting guide (height, shade, airflow, distance from walls) and the
-  metadata header, so the data is usable by others.
+- Siting guide (height, shade, airflow, distance from walls).
 
 ### Companion app (Android / iOS)
 
