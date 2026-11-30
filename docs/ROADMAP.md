@@ -119,6 +119,11 @@ revocable by the owner.
 - End of the relationship, from either side: the owner presses "Revoke"
   (works locally, no portal needed), or the maintainer "Releases" the device.
   Handing over to a new maintainer replaces the old one.
+- Email from the portal to both parties: a **summary** on handover (who,
+  which devices, since when), a **notice** on revocation or release, which
+  can be one-sided (unpaid fees, maintainer closing down). The notice to the
+  owner says the device is no longer maintained and what to do next; the
+  device page shows it too, so an owner without email still finds out.
 - The portal adds the comfortable part: list of handed-over devices, bulk
   view, notification of revocations. Revocations are applied by the device at
   its next contact.
@@ -157,7 +162,7 @@ Things to respect in the firmware from now on, so the app is cheap to build late
 - Read-only endpoints should be able to answer without admin login (optionally
   protected by a read token), and send CORS headers.
 
-### Remote access through a relay ("Sensorium Cloud")
+### Remote access through a relay ("Sensorium Online")
 
 Reach a node from outside without VPN, open ports or port forwarding, in the
 spirit of TeamViewer: the node only makes outgoing connections.
@@ -202,7 +207,9 @@ To decide
 - Data retention on the relay (e.g. 7 days free), rate limits, abuse
   protection, account or no-account model.
 - GDPR / privacy policy for the official relay (simpler with end-to-end
-  encryption).
+  encryption), including maintainer and customer data (names, emails,
+  handovers). The portal runs on andreacolma.it; "Sensorium Online" as a
+  service, and when and how to charge for it, to be decided later.
 
 ### Remote nodes over WireGuard (dropped)
 
