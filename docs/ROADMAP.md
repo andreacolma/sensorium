@@ -139,6 +139,23 @@ revocable by the owner.
 
 ## Far future (keep in mind while designing)
 
+### Open environmental monitoring (citizen science)
+
+Anyone can build a node to a defined profile and join a network run by an
+environmental organisation. To think through when the project goes public.
+
+- Node profiles: required channels (e.g. temperature, humidity, particulate
+  PM2.5/PM10), supported ones (e.g. UV), ignored ones (e.g. supply voltage).
+  The node checks it matches the profile before it can join.
+- Opt-in sharing, channel by channel; location rounded on request (privacy).
+- Before building a new network: support publishing to the existing open
+  ones (Sensor.Community, openSenseMap), so Sensorium nodes add to data that
+  is already used.
+- Drivers needed: particulate sensors on I2C (Sensirion SPS30 / SEN5x,
+  Plantower PMSA003I), UV (e.g. LTR390).
+- Siting guide (height, shade, airflow, distance from walls) and the
+  metadata header, so the data is usable by others.
+
 ### Companion app (Android / iOS)
 
 Open the app, it finds every Sensorium node on the local network, shows all
@@ -162,7 +179,7 @@ Things to respect in the firmware from now on, so the app is cheap to build late
 - Read-only endpoints should be able to answer without admin login (optionally
   protected by a read token), and send CORS headers.
 
-### Remote access through a relay ("Sensorium Online")
+### Remote access through a relay (working name "Sensorium Online", final name to choose)
 
 Reach a node from outside without VPN, open ports or port forwarding, in the
 spirit of TeamViewer: the node only makes outgoing connections.
