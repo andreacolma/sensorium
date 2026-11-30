@@ -103,14 +103,29 @@ revocable by the owner.
   services the device for the owner: config, sensors, firmware update, logs;
   cannot see or change the owner's password, cannot remove the owner),
   later **viewer** (read-only).
-- Step 1, local: the owner sets a maintainer password from the web page and
-  can delete it at any time. The device page always shows that a maintainer
-  exists.
-- Step 2, with the relay: the owner invites a maintainer from the portal; the
-  portal gives the maintainer per-device credentials (preferably a key, not a
-  shared password). Changing maintainer = revoke on the portal, applied by the
-  device at its next contact. The owner can also revoke locally, without the
-  portal, so the device never depends on it.
+- No shared passwords: the owner never types or knows the maintainer's
+  credentials, and the maintainer never knows the owner's password.
+- **Handover ("affidamento") and acceptance**, two-sided consent:
+  1. The owner presses "Hand over to a maintainer" (web page or display).
+     The device shows a one-time code and QR, valid for about 10 minutes.
+  2. The maintainer scans it with the app (or types it in the portal) and
+     accepts. The maintainer's public key and name/company go to the device:
+     directly on the LAN, or through the relay.
+  3. The device shows "Maintained by: <name>, since <date>" (with a key
+     fingerprint), and so does the owner's page.
+- The maintainer logs in by key (challenge signed with their private key,
+  then a session token). One key per maintainer, valid on all the devices
+  handed over to them.
+- End of the relationship, from either side: the owner presses "Revoke"
+  (works locally, no portal needed), or the maintainer "Releases" the device.
+  Handing over to a new maintainer replaces the old one.
+- The portal adds the comfortable part: list of handed-over devices, bulk
+  view, notification of revocations. Revocations are applied by the device at
+  its next contact.
+- The same handover flow, later, for transferring ownership (device sold or
+  given away).
+- Crypto: one key pair per device and per maintainer (ECDSA P-256, mbedTLS on
+  the ESP32), same code as signed OTA.
 - On-device access log: who logged in (role, local or remote, time).
 - Recovery without backdoors: BOOT held 10 s shows the password on the display;
   per-device recovery code shown once at setup; optional owner key
