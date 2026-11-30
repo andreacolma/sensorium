@@ -93,6 +93,30 @@ board becomes one more board profile.
 - Firmware: an e-paper UI is a separate, minimal page set (no animations,
   no charts at every sample), sharing the same sensor, log and config core.
 
+
+### Users, roles and maintainers
+
+Not a backdoor: every extra access is explicit, visible on the device and
+revocable by the owner.
+
+- Roles: **owner** (the customer, full control), **maintainer** (whoever
+  services the device for the owner: config, sensors, firmware update, logs;
+  cannot see or change the owner's password, cannot remove the owner),
+  later **viewer** (read-only).
+- Step 1, local: the owner sets a maintainer password from the web page and
+  can delete it at any time. The device page always shows that a maintainer
+  exists.
+- Step 2, with the relay: the owner invites a maintainer from the portal; the
+  portal gives the maintainer per-device credentials (preferably a key, not a
+  shared password). Changing maintainer = revoke on the portal, applied by the
+  device at its next contact. The owner can also revoke locally, without the
+  portal, so the device never depends on it.
+- On-device access log: who logged in (role, local or remote, time).
+- Recovery without backdoors: BOOT held 10 s shows the password on the display;
+  per-device recovery code shown once at setup; optional owner key
+  (challenge signed with the owner's private key), sharing the signing code
+  with signed OTA.
+
 ## Far future (keep in mind while designing)
 
 ### Companion app (Android / iOS)
@@ -154,6 +178,8 @@ Traffic estimate (to verify)
   (on its next contact) to push faster for a few minutes.
 - Alternative transport if a VPS is available: one persistent MQTT-over-TLS
   connection per node, much lower overhead per message.
+
+- Maintainer access through the portal: see "Users, roles and maintainers".
 
 To decide
 - Business model: free tier on the official relay; paid above a
