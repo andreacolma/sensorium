@@ -67,5 +67,9 @@ No intermediate releases: build when a coherent set is ready.
 - Gallery of supported devices (photo, name, display, onboard sensors, link to
   buy where useful).
 - Form to request support for a specific board.
-- Suggestion to donate the device you want supported (or to contribute to its
-  cost), since a board must be in hand to be supported properly.
+- Suggestion to donate the device you want supported, since a board must be
+  in hand to be supported properly:
+  - cheap boards: Amazon / AliExpress wish list, one person buys the item;
+  - expensive boards: a shared collection with a goal per board (to choose:
+    Open Collective with a fiscal host, where the board is bought and then
+    reimbursed against the receipt). Check with an accountant before.
