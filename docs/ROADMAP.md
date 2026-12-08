@@ -13,7 +13,8 @@ Rough order, not a promise. Items further down are further away.
   config, LED/LDR optional, setup over serial (installer) or AP
 - More CYD-style boards: table of display controller, SPI and touch pins,
   backlight, LED, I2C connector per board, selected at install time
-- ESP32-S3 board profile (larger displays)
+- ESP32-S3 family and board profiles: see [BOARDS.md](BOARDS.md) (decided,
+  not implemented). First S3 board: Waveshare ESP32-S3-LCD-2.8C (round).
 
 ## Later
 
