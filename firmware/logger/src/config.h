@@ -2,9 +2,10 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include "theme.h"
+#include "features.h"
 
 #define MAX_SENSORS   12
-#define MAX_CHANNELS  32
+#define MAX_CHANNELS  64
 
 struct SensorCfg { char model[12]; uint8_t addr; };
 
@@ -38,7 +39,10 @@ struct Config {
   struct { bool on = false; uint16_t data_min = 10, wifi_min = 0; } wd;
   // GoodWe SEMS+ (fonte di rete, solo lettura). pwd = base64(md5 esadecimale della password):
   // la password in chiaro non viene mai salvata.
-  struct { bool on = false; char account[64] = ""; char pwd[48] = ""; char station[48] = "";
+  // Un account (es. installatore) e fino a SEMS_MAX_PLANTS impianti.
+  struct SemsPlant { char id[40]; char name[16]; };
+  struct { bool on = false; char account[64] = ""; char pwd[48] = "";
+           SemsPlant plants[SEMS_MAX_PLANTS]; uint8_t nPlants = 0;
            uint16_t poll_s = 60, stats_s = 300; } sems;
   // campionamento
   uint16_t sample_s = 2;

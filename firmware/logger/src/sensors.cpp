@@ -61,6 +61,12 @@ static void addChannel(int s, const ChannelDef& d) {
   for (char* p = c.id; *p; p++) *p = tolower(*p);
   c.cc = chCfg(c.id, true);
   if (c.cc && c.cc->name[0]) strlcpy(c.name, c.cc->name, sizeof(c.name));
+  else if (se.info->kind == K_NET && cfg.sems.nPlants > 1) {
+    // piu' impianti: nome dell'impianto (o "Plant N") davanti al nome del canale
+    const char* pn = cfg.sems.plants[se.addr].name;
+    char pfx[16]; if (pn[0]) strlcpy(pfx, pn, sizeof(pfx)); else snprintf(pfx, sizeof(pfx), "Plant %d", se.addr + 1);
+    snprintf(c.name, sizeof(c.name), "%s %s", pfx, d.name);
+  }
   else if (countModel(se.info->model) > 1) snprintf(c.name, sizeof(c.name), "%s %02X", d.name, se.addr);
   else strlcpy(c.name, d.name, sizeof(c.name));
   strlcpy(c.unit, d.unit, sizeof(c.unit));
@@ -89,11 +95,12 @@ void sensorsBuild() {
     if (di->kind == K_POWER) { addChannel(nSensorsRt, CALC_P); addChannel(nSensorsRt, CALC_E); }
     nSensorsRt++;
   }
-  // fonte di rete GoodWe SEMS+, se attiva
-  if (cfg.sems.on && nSensorsRt < MAX_SENSORS) {
+#if SENSORIUM_SEMS
+  // fonte di rete GoodWe SEMS+: un "sensore" per impianto, addr = indice dell'impianto
+  for (int p = 0; cfg.sems.on && p < cfg.sems.nPlants && nSensorsRt < MAX_SENSORS; p++) {
     Sensor& s = sensors[nSensorsRt];
-    s.info = &SEMS_INFO; s.addr = 0;
-    s.drv = SEMS_INFO.create(0);
+    s.info = &SEMS_INFO; s.addr = p;
+    s.drv = SEMS_INFO.create(p);
     s.ok = s.drv->begin();
     s.failStreak = 0; s.errors = 0; s.reads = 0; s.recoveries = 0; s.lastOkMs = millis();
     s.state = SS_ERROR;                          // finche' non arriva il primo dato
@@ -102,6 +109,7 @@ void sensorsBuild() {
     for (uint8_t k = 0; k < s.drv->nChannels(); k++) addChannel(nSensorsRt, s.drv->channel(k));
     nSensorsRt++;
   }
+#endif
 }
 
 static ChState evalState(Channel& c) {

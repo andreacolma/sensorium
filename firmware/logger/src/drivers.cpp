@@ -226,7 +226,7 @@ public:
   bool begin() override { return true; }
   bool read(float* o) override {
     uint32_t fa, sa;
-    if (!semsGet(o, fa, sa)) return false;
+    if (!semsGet(addr, o, fa, sa)) return false;   // addr = indice dell'impianto
     // dato vecchio: dopo 3 intervalli (almeno 5 min) non si registra piu' come attuale
     uint32_t fmax = max<uint32_t>(3UL * cfg.sems.poll_s, 300), smax = max<uint32_t>(3UL * cfg.sems.stats_s, 900);
     if (fa > fmax) return false;

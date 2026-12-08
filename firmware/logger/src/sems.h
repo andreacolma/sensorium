@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include "features.h"
 
 // GoodWe SEMS+ (cloud), sola lettura. Un task sul core 0 interroga il portale e tiene in memoria
 // gli ultimi valori; il driver "SEMS+" li consegna al campionamento come un sensore qualsiasi.
@@ -13,6 +14,7 @@ enum SemsCh : uint8_t {
 };
 
 void semsBegin();                          // avvia il task se abilitato
-bool semsGet(float* out, uint32_t& flowAgeS, uint32_t& statsAgeS);   // copia gli ultimi valori (NaN se mancano)
+// copia gli ultimi valori dell'impianto p (NaN se mancano)
+bool semsGet(uint8_t p, float* out, uint32_t& flowAgeS, uint32_t& statsAgeS);
 void semsToJson(JsonObject o);             // stato per pagina web e @HW
 void semsPasswordToPwd(const char* password, char* out, size_t outLen);   // base64(md5 hex)

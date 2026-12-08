@@ -6,7 +6,7 @@
 <title>Sensorium – web installer</title>
 <script type="module" src="vendor/esp-web-tools/install-button.js"></script>
 <script src="vendor/qrcode/qrcode.js"></script>
-<link rel="stylesheet" href="wizard.css?v=0.4.0">
+<link rel="stylesheet" href="wizard.css?v=0.4.1">
 </head>
 <body>
 <header>
@@ -23,7 +23,12 @@
     <ol class="steps">
       <li><b data-u="s1">Install the firmware</b> <span class="mut" data-u="s1d">(skip if it is already installed)</span>
         <div class="box">
-          <esp-web-install-button manifest="manifest.json?v=0.4.0">
+          <p><label><span data-u="variant">Version</span>
+            <select id="variant">
+              <option value="" data-u="v_std">Standard (sensors only)</option>
+              <option value="-net" data-u="v_net">With network sources (GoodWe SEMS+)</option>
+            </select></label></p>
+          <esp-web-install-button manifest="manifest.json?v=0.4.1">
             <button slot="activate" class="btn" data-u="install">Install firmware</button>
             <span slot="unsupported" data-u="unsupported">Your browser does not support Web Serial. Use Chrome or Edge on a desktop computer.</span>
             <span slot="not-allowed" data-u="https">This page must be opened over HTTPS.</span>
@@ -47,6 +52,6 @@
 <footer class="wrap mut">
   <span data-u="footer">Open source project by Andrea Colma – Apache License 2.0</span>
 </footer>
-<script src="wizard.js?v=0.4.0"></script>
+<script src="wizard.js?v=0.4.1"></script>
 </body>
 </html>

@@ -66,7 +66,9 @@ void configToJson(JsonDocument& doc, bool secrets) {
   JsonObject wd = doc["wd"].to<JsonObject>();
   wd["on"] = cfg.wd.on; wd["data_min"] = cfg.wd.data_min; wd["wifi_min"] = cfg.wd.wifi_min;
   JsonObject sm = doc["sems"].to<JsonObject>();
-  sm["on"] = cfg.sems.on; sm["account"] = cfg.sems.account; sm["station"] = cfg.sems.station;
+  sm["on"] = cfg.sems.on; sm["account"] = cfg.sems.account;
+  JsonArray pl = sm["plants"].to<JsonArray>();
+  for (int i = 0; i < cfg.sems.nPlants; i++) { JsonObject o = pl.add<JsonObject>(); o["id"] = cfg.sems.plants[i].id; o["name"] = cfg.sems.plants[i].name; }
   sm["poll_s"] = cfg.sems.poll_s; sm["stats_s"] = cfg.sems.stats_s;
   sm["pwd_set"] = cfg.sems.pwd[0] != 0;
   if (secrets) sm["pwd"] = cfg.sems.pwd;
@@ -163,7 +165,25 @@ bool configFromJson(JsonVariantConst j) {
   if (!sm.isNull()) {
     if (sm["on"].is<bool>()) { if (cfg.sems.on != sm["on"].as<bool>()) reboot = true; cfg.sems.on = sm["on"]; }
     if (sm["account"].is<const char*>()) CPYF(cfg.sems.account, sm["account"]);
-    if (sm["station"].is<const char*>()) CPYF(cfg.sems.station, sm["station"]);
+    if (sm["plants"].is<JsonArrayConst>()) {
+      String before; for (int i = 0; i < cfg.sems.nPlants; i++) before += String(cfg.sems.plants[i].id) + "/" + cfg.sems.plants[i].name + ";";
+      uint8_t n = 0;
+      for (JsonVariantConst p : sm["plants"].as<JsonArrayConst>()) {
+        const char* id = p["id"] | "";
+        if (!id[0] || n >= SEMS_MAX_PLANTS) continue;
+        CPYF(cfg.sems.plants[n].id, id);
+        CPYF(cfg.sems.plants[n].name, p["name"] | "");
+        n++;
+      }
+      cfg.sems.nPlants = n;
+      String after; for (int i = 0; i < n; i++) after += String(cfg.sems.plants[i].id) + "/" + cfg.sems.plants[i].name + ";";
+      if (before != after) reboot = true;            // cambiano i canali
+
+    } else if (sm["station"].is<const char*>() && sm["station"].as<const char*>()[0]) {   // formato 0.4.0
+      CPYF(cfg.sems.plants[0].id, sm["station"]); cfg.sems.plants[0].name[0] = 0;
+      if (cfg.sems.nPlants != 1) reboot = true;
+      cfg.sems.nPlants = 1;
+    }
     if (sm["poll_s"].is<int>()) cfg.sems.poll_s = max(20, sm["poll_s"].as<int>());
     if (sm["stats_s"].is<int>()) cfg.sems.stats_s = max(120, sm["stats_s"].as<int>());
     if (sm["pwd"].is<const char*>()) CPYF(cfg.sems.pwd, sm["pwd"]);              // gia' trasformata (backup)

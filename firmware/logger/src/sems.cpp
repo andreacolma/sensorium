@@ -1,5 +1,7 @@
 #include "sems.h"
 #include "config.h"
+
+#if SENSORIUM_SEMS
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
@@ -13,10 +15,11 @@
 
 static SemaphoreHandle_t mtx = nullptr;
 static TaskHandle_t task = nullptr;
-static float vals[SEMS_NCH];
-static uint32_t flowMs = 0, statsMs = 0;
-static char status[64] = "off";
-static char refreshTime[24] = "";
+static float vals[SEMS_MAX_PLANTS][SEMS_NCH];
+static uint32_t flowMs[SEMS_MAX_PLANTS], statsMs[SEMS_MAX_PLANTS];
+static char status[SEMS_MAX_PLANTS][64];
+static char refreshTime[SEMS_MAX_PLANTS][24];
+static char accStatus[64] = "off";            // stato dell'account (login)
 static uint32_t logins = 0, requests = 0, failures = 0;
 
 // sessione (solo nel task)
@@ -61,8 +64,12 @@ static String signature(const String& u, const String& t) {
 }
 
 // ---------------------------------------------------------------- HTTP
+static int curPlant = -1;                     // impianto della chiamata in corso (-1 = account)
 static void setStatus(const char* s) {
-  xSemaphoreTake(mtx, portMAX_DELAY); strlcpy(status, s, sizeof(status)); xSemaphoreGive(mtx);
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  if (curPlant < 0) { strlcpy(accStatus, s, sizeof(accStatus)); for (int i = 0; i < SEMS_MAX_PLANTS; i++) strlcpy(status[i], s, sizeof(status[i])); }
+  else strlcpy(status[curPlant], s, sizeof(status[curPlant]));
+  xSemaphoreGive(mtx);
 }
 
 // esegue una richiesta e mette il corpo in doc. Ritorna il codice HTTP (o <0 per errori di rete).
@@ -133,6 +140,7 @@ static bool login() {
   api = (const char*)(d["api"] | SEMS_API_DEFAULT);
   if (!api.length()) api = SEMS_API_DEFAULT;
   while (api.endsWith("/")) api.remove(api.length() - 1);
+  xSemaphoreTake(mtx, portMAX_DELAY); strlcpy(accStatus, "logged in", sizeof(accStatus)); xSemaphoreGive(mtx);
   return true;
 }
 
@@ -154,27 +162,28 @@ static CallRes call(const char* method, const String& path, const String& body, 
 
 static float num(JsonVariantConst v) { return v.is<float>() || v.is<int>() ? v.as<float>() : (v.is<const char*>() ? atof(v.as<const char*>()) : NAN); }
 
-static CallRes fetchFlow() {
+static CallRes fetchFlow(int p) {
   JsonDocument d;
-  CallRes r = call("GET", String("/sems-plant/api/stations/flow?stationId=") + cfg.sems.station, "", d);
+  CallRes r = call("GET", String("/sems-plant/api/stations/flow?stationId=") + cfg.sems.plants[p].id, "", d);
   if (r != CALL_OK) return r;
   JsonVariantConst x = d["data"];                  // solo il primo livello: "flows" contiene un altro pSystem
   float pv = num(x["pSystem"]), grid = num(x["pGrid"]), load = num(x["pConsum"]), bat = num(x["pBat"]), soc = num(x["soc"]);
   if (isnan(pv) && isnan(load)) { setStatus("no data for this station"); return CALL_FAIL; }
   xSemaphoreTake(mtx, portMAX_DELAY);
-  vals[SEMS_PV] = pv * 1000; vals[SEMS_LOAD] = load * 1000; vals[SEMS_GRID] = grid * 1000;
-  vals[SEMS_BAT] = bat * 1000; vals[SEMS_SOC] = soc;
-  strlcpy(refreshTime, x["refreshTime"] | "", sizeof(refreshTime));
-  flowMs = millis();
+  float* v = vals[p];
+  v[SEMS_PV] = pv * 1000; v[SEMS_LOAD] = load * 1000; v[SEMS_GRID] = grid * 1000;
+  v[SEMS_BAT] = bat * 1000; v[SEMS_SOC] = soc;
+  strlcpy(refreshTime[p], x["refreshTime"] | "", sizeof(refreshTime[p]));
+  flowMs[p] = millis();
   xSemaphoreGive(mtx);
   return CALL_OK;
 }
 
-static CallRes fetchToday() {
+static CallRes fetchToday(int p) {
   time_t now = time(nullptr); struct tm t; localtime_r(&now, &t);
   char day[12]; strftime(day, sizeof(day), "%Y-%m-%d", &t);
   JsonDocument b;
-  b["stationId"] = cfg.sems.station;
+  b["stationId"] = cfg.sems.plants[p].id;
   JsonArray it = b["items"].to<JsonArray>();
   for (const char* k : { "proConsumStats", "proGridStats", "proPurchaseStats", "proSystemTotalStats" }) it.add(k);
   b["dimension"] = "day"; b["isReport"] = false;
@@ -188,73 +197,106 @@ static CallRes fetchToday() {
   // indipendenza sui totali del periodo, mai media di percentuali
   float indep = (!isnan(cons) && !isnan(imp) && cons > 0.05f) ? 100.0f * (1.0f - imp / cons) : NAN;
   xSemaphoreTake(mtx, portMAX_DELAY);
-  vals[SEMS_E_PROD] = prod; vals[SEMS_E_CONS] = cons; vals[SEMS_E_IMP] = imp; vals[SEMS_E_EXP] = exp;
-  vals[SEMS_INDEP] = isnan(indep) ? NAN : constrain(indep, 0.0f, 100.0f);
-  statsMs = millis();
+  float* v = vals[p];
+  v[SEMS_E_PROD] = prod; v[SEMS_E_CONS] = cons; v[SEMS_E_IMP] = imp; v[SEMS_E_EXP] = exp;
+  v[SEMS_INDEP] = isnan(indep) ? NAN : constrain(indep, 0.0f, 100.0f);
+  statsMs[p] = millis();
   xSemaphoreGive(mtx);
   return CALL_OK;
 }
 
+// un solo login per l'account, gli impianti interrogati uno dopo l'altro
 static void semsTask(void*) {
-  uint32_t nextFlow = 0, nextStats = 0, backoff = 0;
+  uint32_t nextFlow[SEMS_MAX_PLANTS] = {0}, nextStats[SEMS_MAX_PLANTS] = {0}, backoff[SEMS_MAX_PLANTS] = {0};
+  uint32_t holdUntil = 0;                       // pausa per tutto l'account (troppe richieste)
   String lastKey;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000));
-    String key = String(cfg.sems.account) + "|" + cfg.sems.pwd + "|" + cfg.sems.station;
-    if (key != lastKey) { lastKey = key; tokenObj = ""; nextFlow = nextStats = 0; backoff = 0; }
-    if (!cfg.sems.station[0]) { setStatus("station ID missing"); continue; }
+    String key = String(cfg.sems.account) + "|" + cfg.sems.pwd;
+    for (int i = 0; i < cfg.sems.nPlants; i++) key += String("|") + cfg.sems.plants[i].id;
+    if (key != lastKey) {
+      lastKey = key; tokenObj = "";
+      for (int i = 0; i < SEMS_MAX_PLANTS; i++) { nextFlow[i] = nextStats[i] = 0; backoff[i] = 0; }
+    }
+    curPlant = -1;
+    if (!cfg.sems.nPlants) { setStatus("no plant configured"); continue; }
     if (WiFi.status() != WL_CONNECTED) { setStatus("waiting for Wi-Fi"); continue; }
     if (time(nullptr) < 1700000000) { setStatus("waiting for the clock (NTP)"); continue; }   // la firma usa l'ora
-    uint32_t now = millis();
-    bool due = (int32_t)(now - nextFlow) >= 0 || (int32_t)(now - nextStats) >= 0;
-    if (!due) continue;
-    if ((int32_t)(now - nextFlow) >= 0) {
-      CallRes r = fetchFlow();
-      if (r == CALL_OK) {
-        backoff = 0;
-        char m[64]; snprintf(m, sizeof(m), "ok, data of %s", refreshTime); setStatus(m);
-        nextFlow = millis() + max<uint32_t>(cfg.sems.poll_s, 20) * 1000UL;
-      } else {
-        failures++;
-        backoff = r == CALL_RATE ? 300 : (backoff ? min<uint32_t>(backoff * 2, 300) : 30);
-        nextFlow = nextStats = millis() + backoff * 1000UL;
-        continue;
+    if ((int32_t)(millis() - holdUntil) < 0) continue;
+    for (int p = 0; p < cfg.sems.nPlants; p++) {
+      curPlant = p;
+      if ((int32_t)(millis() - nextFlow[p]) >= 0) {
+        CallRes r = fetchFlow(p);
+        if (r == CALL_OK) {
+          backoff[p] = 0;
+          char m[64]; snprintf(m, sizeof(m), "ok, data of %s", refreshTime[p]); setStatus(m);
+          nextFlow[p] = millis() + max<uint32_t>(cfg.sems.poll_s, 20) * 1000UL;
+        } else {
+          failures++;
+          if (r == CALL_RATE) { holdUntil = millis() + 300000UL; break; }
+          backoff[p] = backoff[p] ? min<uint32_t>(backoff[p] * 2, 300) : 30;
+          nextFlow[p] = nextStats[p] = millis() + backoff[p] * 1000UL;
+          if (!tokenObj.length()) break;        // login fallito: inutile provare gli altri impianti
+          continue;
+        }
       }
-    }
-    if ((int32_t)(millis() - nextStats) >= 0) {
-      CallRes r = fetchToday();
-      if (r == CALL_OK) nextStats = millis() + max<uint32_t>(cfg.sems.stats_s, 120) * 1000UL;
-      else { failures++; nextStats = millis() + (r == CALL_RATE ? 300000UL : 60000UL); }
+      if ((int32_t)(millis() - nextStats[p]) >= 0) {
+        CallRes r = fetchToday(p);
+        if (r == CALL_OK) nextStats[p] = millis() + max<uint32_t>(cfg.sems.stats_s, 120) * 1000UL;
+        else if (r == CALL_RATE) { failures++; holdUntil = millis() + 300000UL; break; }
+        else { failures++; nextStats[p] = millis() + 60000UL; }
+      }
     }
   }
 }
 
 void semsBegin() {
   if (!mtx) mtx = xSemaphoreCreateMutex();
-  for (int i = 0; i < SEMS_NCH; i++) vals[i] = NAN;
+  for (int p = 0; p < SEMS_MAX_PLANTS; p++) {
+    for (int i = 0; i < SEMS_NCH; i++) vals[p][i] = NAN;
+    flowMs[p] = statsMs[p] = 0; status[p][0] = 0; refreshTime[p][0] = 0;
+  }
   // il task parte solo se SEMS e' attivo (accenderlo o spegnerlo richiede un riavvio): risparmia RAM
   if (cfg.sems.on && !task) xTaskCreatePinnedToCore(semsTask, "sems", 16384, nullptr, 1, &task, 0);
 }
 
-bool semsGet(float* out, uint32_t& flowAgeS, uint32_t& statsAgeS) {
-  if (!mtx) return false;
+bool semsGet(uint8_t p, float* out, uint32_t& flowAgeS, uint32_t& statsAgeS) {
+  if (!mtx || p >= SEMS_MAX_PLANTS) return false;
   xSemaphoreTake(mtx, portMAX_DELAY);
-  for (int i = 0; i < SEMS_NCH; i++) out[i] = vals[i];
+  for (int i = 0; i < SEMS_NCH; i++) out[i] = vals[p][i];
   uint32_t now = millis();
-  flowAgeS = flowMs ? (now - flowMs) / 1000 : UINT32_MAX;
-  statsAgeS = statsMs ? (now - statsMs) / 1000 : UINT32_MAX;
+  flowAgeS = flowMs[p] ? (now - flowMs[p]) / 1000 : UINT32_MAX;
+  statsAgeS = statsMs[p] ? (now - statsMs[p]) / 1000 : UINT32_MAX;
+  bool ok = flowMs[p] != 0;
   xSemaphoreGive(mtx);
-  return flowMs != 0;
+  return ok;
 }
 
 void semsToJson(JsonObject o) {
+  o["available"] = true;
   o["on"] = cfg.sems.on;
+  o["max_plants"] = SEMS_MAX_PLANTS;
   if (!mtx) return;
   xSemaphoreTake(mtx, portMAX_DELAY);
-  o["status"] = status;
-  o["refresh"] = refreshTime;
-  o["flow_age_s"] = flowMs ? (millis() - flowMs) / 1000 : -1;
-  o["stats_age_s"] = statsMs ? (millis() - statsMs) / 1000 : -1;
+  o["status"] = accStatus;
+  JsonArray a = o["plants"].to<JsonArray>();
+  for (int p = 0; p < cfg.sems.nPlants; p++) {
+    JsonObject x = a.add<JsonObject>();
+    x["name"] = cfg.sems.plants[p].name;
+    x["status"] = status[p];
+    x["refresh"] = refreshTime[p];
+    x["flow_age_s"] = flowMs[p] ? (long)((millis() - flowMs[p]) / 1000) : -1;
+    x["stats_age_s"] = statsMs[p] ? (long)((millis() - statsMs[p]) / 1000) : -1;
+  }
   xSemaphoreGive(mtx);
   o["logins"] = logins; o["requests"] = requests; o["failures"] = failures;
 }
+
+#else   // ---------------------------------------------------- variante senza fonti di rete
+
+void semsBegin() {}
+bool semsGet(uint8_t, float*, uint32_t&, uint32_t&) { return false; }
+void semsToJson(JsonObject o) { o["available"] = false; }
+void semsPasswordToPwd(const char*, char* out, size_t outLen) { if (outLen) out[0] = 0; }
+
+#endif

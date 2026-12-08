@@ -73,6 +73,7 @@ void hwToJson(JsonDocument& doc) {
   doc["reset"] = resetReasonName();
   otaToJson(doc["ota"].to<JsonObject>());
   semsToJson(doc["sems"].to<JsonObject>());
+  doc["variant"] = FW_VARIANT;
   doc["heap_free"] = ESP.getFreeHeap(); doc["heap_min"] = ESP.getMinFreeHeap();
   doc["uptime"] = millis() / 1000;
   sensorsToJson(doc["sensors"].to<JsonArray>(), false);

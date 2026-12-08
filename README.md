@@ -5,7 +5,7 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 
 *The name is a tribute to the song "Sensorium" by Epica.*
 
-> Status: **v0.4.0**. Tested to compile with arduino-esp32 3.3.4. Hardware testing in progress.
+> Status: **v0.4.1**. Tested to compile with arduino-esp32 3.3.4. Hardware testing in progress.
 
 ## What it does
 
@@ -20,7 +20,8 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 - **REST API** (`/api/v1/...`) and a documented serial protocol (`docs/PROTOCOL.md`).
 - Five colour themes (Prezioso by default, Ambra, Platino, Rame, Mono) plus a palette editor; custom logo upload (SVG/PNG, max 32 KB).
 - Display rotation 0/90/180/270° (and mirrored), touch calibration from the setup, from the web page or by holding BOOT for 3 s.
-- **Network sources**: besides I²C sensors, channels can come from the network. First one: **GoodWe SEMS+** (cloud, read-only): PV, house load, grid, battery power and charge, today's energy totals and energy independence. Unofficial API, may change without notice. Logging in from the device closes the SEMS+ web page session; the phone app is not affected. The password is stored only as the hash the portal expects.
+- **Network sources** ("net" firmware variant): besides I²C sensors, channels can come from the network. First one: **GoodWe SEMS+** (cloud, read-only), one account and up to 4 plants (e.g. an installer): PV, house load, grid, battery power and charge, today's energy totals and energy independence. Paste the address of a plant page from semsplus.goodwe.com and the plant ID is found automatically. Unofficial API, may change without notice. Logging in from the device closes the SEMS+ web page session; the phone app is not affected. The password is stored only as the hash the portal expects.
+- **Two firmware variants**: *standard* (sensors only, smaller) and *net* (with network sources). Choose in the installer; switching between them by web update keeps settings and log. Building from the Arduino IDE gives the *net* variant; `-DSENSORIUM_SEMS=0` gives the standard one.
 - **Firmware update from the web page** (System tab): upload the `-ota.bin` file. Only Sensorium firmware for the same board is accepted; settings and log are kept. If the new firmware reboots more than 3 times within 90 s of starting, the device goes back to the previous one. Signed updates are planned.
 - English by default; one extra language file can be loaded (Italian included).
 

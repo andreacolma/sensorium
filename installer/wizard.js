@@ -8,6 +8,7 @@ const U = {
     title: 'Install and set up in a few minutes',
     intro: 'Connect the CYD 2.8" board with USB, with your I2C sensors already plugged in. Use Chrome or Edge on a desktop computer.',
     s1: 'Install the firmware', s1d: '(skip if it is already installed)', install: 'Install firmware',
+    variant: 'Version: ', v_std: 'Standard (sensors only)', v_net: 'With network sources (GoodWe SEMS+)',
     unsupported: 'Your browser does not support Web Serial. Use Chrome or Edge on a desktop computer.', https: 'This page must be opened over HTTPS.',
     s2: 'Guided setup and hardware check', start: 'Start guided setup',
     s2d: 'After installing, close the installer window and press the button: the board restarts and the setup begins.',
@@ -41,6 +42,7 @@ const U = {
     title: 'Installa e configura in pochi minuti',
     intro: 'Collega la scheda CYD 2.8" via USB, con i sensori I2C già collegati. Usa Chrome o Edge su un computer.',
     s1: 'Installa il firmware', s1d: '(salta se è già installato)', install: 'Installa il firmware',
+    variant: 'Versione: ', v_std: 'Standard (solo sensori)', v_net: 'Con fonti di rete (GoodWe SEMS+)',
     unsupported: 'Il tuo browser non supporta Web Serial. Usa Chrome o Edge su un computer.', https: 'Questa pagina va aperta in HTTPS.',
     s2: 'Configurazione guidata e collaudo', start: 'Avvia la configurazione guidata',
     s2d: 'Dopo l\'installazione chiudi la finestra dell\'installer e premi il pulsante: la scheda si riavvia e parte la configurazione.',
@@ -614,11 +616,17 @@ $('start').onclick = () => {
   $('intro').hidden = true; $('wiz').hidden = false;
   goto(0);
 };
-// manifest sempre fresco: evita che una cache del browser o del server faccia installare una versione vecchia
+// manifest sempre fresco: evita che una cache del browser o del server faccia installare una versione vecchia.
+// Due varianti del firmware: standard (manifest.json) e con fonti di rete (manifest-net.json).
 (() => {
-  const u = 'manifest.json?t=' + Date.now();
   const b = document.querySelector('esp-web-install-button');
-  if (b) b.setAttribute('manifest', u);
-  fetch(u, { cache: 'no-store' }).then(r => r.json()).then(m => { $('ver').textContent = m.version; }).catch(() => {});
+  const sel = $('variant');
+  const set = () => {
+    const u = 'manifest' + (sel ? sel.value : '') + '.json?t=' + Date.now();
+    if (b) b.setAttribute('manifest', u);
+    fetch(u, { cache: 'no-store' }).then(r => r.json()).then(m => { $('ver').textContent = m.version; }).catch(() => {});
+  };
+  if (sel) sel.onchange = set;
+  set();
 })();
 applyU();
