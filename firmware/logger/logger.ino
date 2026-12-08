@@ -22,6 +22,7 @@
 #include "src/serialproto.h"
 #include "src/watchdog.h"
 #include "src/ota.h"
+#include "src/sems.h"
 #include <esp_task_wdt.h>
 
 static uint32_t lastSample = 0;
@@ -60,6 +61,8 @@ void setup() {
   logBegin();
 
   netBegin();
+
+  semsBegin();                            // GoodWe SEMS+, solo se attivo
   webBegin();
   while (millis() - splashAt < 1500) delay(20);    // il logo resta visibile almeno 1,5 s
   uiBegin();

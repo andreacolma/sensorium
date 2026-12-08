@@ -36,6 +36,10 @@ struct Config {
   uint16_t pwr_off_ms = 1000;     // durata dello spegnimento
   // watchdog generale (spento di default): riavvia se non arrivano dati o se il WiFi resta giu'
   struct { bool on = false; uint16_t data_min = 10, wifi_min = 0; } wd;
+  // GoodWe SEMS+ (fonte di rete, solo lettura). pwd = base64(md5 esadecimale della password):
+  // la password in chiaro non viene mai salvata.
+  struct { bool on = false; char account[64] = ""; char pwd[48] = ""; char station[48] = "";
+           uint16_t poll_s = 60, stats_s = 300; } sems;
   // campionamento
   uint16_t sample_s = 2;
   uint16_t log_s = 60;

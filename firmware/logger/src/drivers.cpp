@@ -2,6 +2,8 @@
 // meno dipendenze e pieno controllo su timeout e recupero dai blocchi.
 #include "sensors.h"
 #include "i2cbus.h"
+#include "sems.h"
+#include "config.h"
 
 // ---------------------------------------------------------------- SHT3x
 static const ChannelDef TH_CH[] = { {"t", "Temperature", "C", 1}, {"rh", "Humidity", "%", 1} };
@@ -210,6 +212,33 @@ static const uint8_t A_INA219[] = { 0x40, 0x41, 0x44, 0x45 };
 static const uint8_t A_ADS[] = { 0x48, 0x49, 0x4A, 0x4B };
 
 // L'ordine conta: a parita' di indirizzo vince il primo che risponde correttamente.
+// ---------------------------------------------------------------- GoodWe SEMS+ (rete)
+// I valori arrivano dal task SEMS (core 0); qui si leggono solo dalla memoria, senza bloccare.
+static const ChannelDef SEMS_CHS[] = {
+  {"pv", "PV power", "W", 0}, {"load", "House load", "W", 0}, {"grid", "Grid (+ export)", "W", 0},
+  {"bat", "Battery (+ disch.)", "W", 0}, {"soc", "Battery charge", "%", 0},
+  {"eprod", "PV today", "kWh", 2}, {"econs", "Load today", "kWh", 2}, {"eimp", "Import today", "kWh", 2},
+  {"eexp", "Export today", "kWh", 2}, {"indep", "Independence today", "%", 1},
+};
+class DrvSems : public SensorDriver {
+public:
+  using SensorDriver::SensorDriver;
+  bool begin() override { return true; }
+  bool read(float* o) override {
+    uint32_t fa, sa;
+    if (!semsGet(o, fa, sa)) return false;
+    // dato vecchio: dopo 3 intervalli (almeno 5 min) non si registra piu' come attuale
+    uint32_t fmax = max<uint32_t>(3UL * cfg.sems.poll_s, 300), smax = max<uint32_t>(3UL * cfg.sems.stats_s, 900);
+    if (fa > fmax) return false;
+    if (sa > smax) for (int i = SEMS_E_PROD; i < SEMS_NCH; i++) o[i] = NAN;
+    return true;
+  }
+  uint8_t nChannels() const override { return SEMS_NCH; }
+  const ChannelDef& channel(uint8_t i) const override { return SEMS_CHS[i]; }
+};
+static bool probeNone(uint8_t) { return false; }
+const DriverInfo SEMS_INFO = { "SEMS", "GoodWe SEMS+ solar plant (cloud, read-only)", K_NET, nullptr, 0, probeNone, mk<DrvSems> };
+
 const DriverInfo DRIVERS[] = {
   { "SHT3x",    "Sensirion SHT30/31/35 temperature & humidity", K_TH,    A_SHT3X,   2, probeSHT3x,    mk<DrvSHT3x> },
   { "SHT4x",    "Sensirion SHT40/41/45 temperature & humidity", K_TH,    A_SHT4X,   3, probeSHT4x,    mk<DrvSHT4x> },
@@ -224,5 +253,6 @@ const uint8_t N_DRIVERS = sizeof(DRIVERS) / sizeof(DRIVERS[0]);
 
 const DriverInfo* driverByModel(const char* model) {
   for (uint8_t i = 0; i < N_DRIVERS; i++) if (!strcmp(DRIVERS[i].model, model)) return &DRIVERS[i];
+  if (!strcmp(model, SEMS_INFO.model)) return &SEMS_INFO;
   return nullptr;
 }

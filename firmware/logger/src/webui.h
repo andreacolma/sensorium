@@ -95,6 +95,15 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 <div><label data-t="wd_on">Restart automatically</label><input id="c_wd_on" type="checkbox"></div>
 <div><label data-t="wd_data">…if no sensor data for (min)</label><input id="c_wd_data" type="number" min="1" max="1440"></div>
 <div><label data-t="wd_wifi">…if WiFi down for (min, 0 = never)</label><input id="c_wd_wifi" type="number" min="0" max="1440"></div></div>
+<h3 data-t="sems">GoodWe SEMS+ (solar plant)</h3>
+<p class="mut" data-t="sems_note">Reads your plant from the SEMS+ portal over the internet, read-only: PV, house, grid, battery and today's totals. Unofficial API: GoodWe may change it. Logging in from here closes the SEMS+ web page session (the phone app is not affected).</p>
+<div class="row"><div><label data-t="sems_on">Enabled (reboots)</label><input id="c_sems_on" type="checkbox"></div>
+<div><label data-t="sems_acc">SEMS+ account (email)</label><input id="c_sems_acc" autocomplete="off"></div>
+<div><label data-t="sems_pw">Password</label><input id="c_sems_pw" type="password" autocomplete="new-password"></div>
+<div><label data-t="sems_st">Station ID</label><input id="c_sems_st" autocomplete="off"></div>
+<div><label data-t="sems_poll">Live values every (s)</label><input id="c_sems_poll" type="number" min="20" max="3600"></div>
+<div><label data-t="sems_stats">Totals every (s)</label><input id="c_sems_stats" type="number" min="120" max="3600"></div></div>
+<p class="mut" id="semsst"></p>
 <button class="b" onclick="saveCfg()" data-t="save">Save</button>
 
 <h3 data-t="sensors">Sensors</h3><div id="sensl" class="mut"></div>
@@ -135,7 +144,7 @@ async function api(u,o={}){o.headers=Object.assign({},o.headers||{});if(auth)o.h
 function msg(s){const m=$('smsg');m.textContent=s;m.style.display='block';setTimeout(()=>m.style.display='none',5000)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==b.dataset.p));
- if(b.dataset.p=='chart')loadChart();if(b.dataset.p=='set')openSet();if(b.dataset.p=='sys')loadHw();if(b.dataset.p=='log')loadHw()});
+ if(b.dataset.p=='chart')loadChart();if(b.dataset.p=='set'){openSet();loadHw()}if(b.dataset.p=='sys')loadHw();if(b.dataset.p=='log')loadHw()});
 function fmt(c){return c.v===null?'--':c.v}
 async function poll(){try{const r=await fetch('/api/v1/state');st=await r.json();$('dname').textContent=st.name;document.title=st.name;
  if(!st.time_ok){fetch('/api/v1/time?e='+Math.floor(Date.now()/1000),{method:'POST'})}
@@ -196,7 +205,7 @@ async function login(){auth='Basic '+btoa('admin:'+$('pw').value);const r=await 
 async function openSet(){if(!auth){showLogin(true);return}try{const r=await api('/api/v1/config');cfg=await r.json();showLogin(false);fill()}catch(e){}}
 function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$('c_log_s').value=cfg.log_s;$('c_tz').value=cfg.tz;$('c_ntp').value=cfg.ntp;
  $('c_ssid').value=cfg.wifi.ssid;$('c_ap_only').checked=cfg.wifi.ap_only;$('c_page_s').value=cfg.display.page_s;$('c_layout').value=cfg.display.layout||0;$('c_bright').value=cfg.display.bright;$('c_deg').value=((cfg.display.rot-1)&3)*90;$('c_mirror').checked=!!(cfg.display.rot&4);$('tmsg').textContent=cfg.touch.ok?'':t('touch_needed','Touch is not calibrated for this rotation.');fillTheme();
- $('c_i2c_khz').value=cfg.i2c.khz;$('c_i2c_swap').checked=cfg.i2c.swap;$('c_pwr_pin').value=cfg.i2c.pwr_pin;$('c_pwr_high').checked=cfg.i2c.pwr_high;$('c_pwr_off_ms').value=cfg.i2c.pwr_off_ms;$('c_wd_on').checked=cfg.wd.on;$('c_wd_data').value=cfg.wd.data_min;$('c_wd_wifi').value=cfg.wd.wifi_min;
+ $('c_i2c_khz').value=cfg.i2c.khz;$('c_i2c_swap').checked=cfg.i2c.swap;$('c_pwr_pin').value=cfg.i2c.pwr_pin;$('c_pwr_high').checked=cfg.i2c.pwr_high;$('c_pwr_off_ms').value=cfg.i2c.pwr_off_ms;$('c_wd_on').checked=cfg.wd.on;$('c_wd_data').value=cfg.wd.data_min;$('c_wd_wifi').value=cfg.wd.wifi_min;if(cfg.sems){$('c_sems_on').checked=cfg.sems.on;$('c_sems_acc').value=cfg.sems.account;$('c_sems_st').value=cfg.sems.station;$('c_sems_poll').value=cfg.sems.poll_s;$('c_sems_stats').value=cfg.sems.stats_s;$('c_sems_pw').value='';$('c_sems_pw').placeholder=cfg.sems.pwd_set?t('unchanged','(unchanged)'):''}
  $('sensl').innerHTML=cfg.sensors.length?cfg.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)}`).join('<br>'):t('none','none');fetch('/api/v1/hw').then(r=>r.json()).then(h=>{$('sensl').innerHTML=h.sensors.length?h.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)} · <b style="color:var(--${s.state==='ok'?'ok':s.state==='missing'?'al':'warn'})">${t('ss_'+s.state,s.state)}</b> · ${s.reads} ${t('reads','reads')}, ${s.errors} ${t('errors','errors')}, ${s.recoveries} ${t('recoveries','recoveries')}`).join('<br>')+`<br><span class="mut">${t('power_cycles','Power cycles')}: ${h.i2c.power_cycles} · ${t('bus_recoveries','Bus recoveries')}: ${h.i2c.recoveries}</span>`:t('none','none')})
  const ids=(st&&st.ch)||[];const nv=v=>v===null||v===undefined?'':v;
  $('cht').innerHTML=`<tr><th>${t('channel','Channel')}</th><th>${t('name','Name')}</th><th>${t('gain','Gain')}</th><th>${t('offset','Offset')}</th><th>${t('warn_lo','Warn <')}</th><th>${t('warn_hi','Warn >')}</th><th>${t('al_lo','Alarm <')}</th><th>${t('al_hi','Alarm >')}</th><th>Log</th></tr>`+
@@ -206,7 +215,7 @@ function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$(
 async function post(u,b){const r=await api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
 async function saveCfg(){const b={name:$('c_name').value,sample_s:+$('c_sample_s').value,log_s:+$('c_log_s').value,tz:$('c_tz').value,ntp:$('c_ntp').value,
  wifi:{ssid:$('c_ssid').value,ap_only:$('c_ap_only').checked},display:{page_s:+$('c_page_s').value,layout:+$('c_layout').value,bright:+$('c_bright').value,rot:(((+$('c_deg').value/90)+1)&3)|($('c_mirror').checked?4:0)},theme:palChanged()?'custom':$('c_theme').value,pal:curPal(),
- i2c:{khz:+$('c_i2c_khz').value,swap:$('c_i2c_swap').checked,pwr_pin:+$('c_pwr_pin').value,pwr_high:$('c_pwr_high').checked,pwr_off_ms:+$('c_pwr_off_ms').value},wd:{on:$('c_wd_on').checked,data_min:+$('c_wd_data').value,wifi_min:+$('c_wd_wifi').value}};if($('c_pass').value)b.wifi.pass=$('c_pass').value;
+ i2c:{khz:+$('c_i2c_khz').value,swap:$('c_i2c_swap').checked,pwr_pin:+$('c_pwr_pin').value,pwr_high:$('c_pwr_high').checked,pwr_off_ms:+$('c_pwr_off_ms').value},wd:{on:$('c_wd_on').checked,data_min:+$('c_wd_data').value,wifi_min:+$('c_wd_wifi').value},sems:{on:$('c_sems_on').checked,account:$('c_sems_acc').value.trim(),station:$('c_sems_st').value.trim(),poll_s:+$('c_sems_poll').value,stats_s:+$('c_sems_stats').value}};if($('c_pass').value)b.wifi.pass=$('c_pass').value;if($('c_sems_pw').value)b.sems.pass=$('c_sems_pw').value;
  const r=await post('/api/v1/config',b);await loadTheme();document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now());msg(r.reboot?t('saved_reboot','Saved. Reboot to apply network or bus changes.'):t('saved','Saved.'))}
 async function saveCh(){const ch={};const num=v=>v.trim()===''?null:parseFloat(v);
  document.querySelectorAll('#cht tr[data-id]').forEach(r=>{const i=r.querySelectorAll('input');ch[r.dataset.id]={name:i[0].value,cal_g:num(i[1].value)??1,cal_o:num(i[2].value)??0,
@@ -221,7 +230,7 @@ async function delLang(){await api('/api/v1/lang',{method:'DELETE'});location.re
 async function exp(s){const r=await api('/api/v1/config/export'+(s?'?secrets=1':''));const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(cfg?cfg.name:'config')+'_config.json';a.click()}
 async function imp(){const f=$('cfile').files[0];if(!f)return;const j=JSON.parse(await f.text());delete j.name;const r=await post('/api/v1/config',j);msg(r.reboot?t('saved_reboot','Saved. Reboot to apply.'):t('saved','Saved.'))}
 async function reboot(){if(confirm(t('confirm_reboot','Reboot the device?'))){await api('/api/v1/reboot',{method:'POST'});msg(t('rebooting','Rebooting...'))}}
-async function loadHw(){const r=await fetch('/api/v1/hw');const j=await r.json();if(j.ota)$('otast').textContent=`${t('fw_running','Running')}: ${j.fw} (${j.ota.slot})`+(j.ota.trial?' · '+t('fw_trial','on trial'):'')+(j.ota.rolled_back?' · '+t('fw_rb','went back from')+' '+j.ota.rb_from:'');$('hw').textContent=JSON.stringify(j,null,2);$('prod').textContent='';$('about').textContent=j.product+' '+j.fw+' · '+j.chip+' · ID '+j.id;
+async function loadHw(){const r=await fetch('/api/v1/hw');const j=await r.json();if(j.sems&&$('semsst'))$('semsst').textContent=j.sems.on?('SEMS+: '+j.sems.status+(j.sems.failures?' · '+t('errors','errors')+' '+j.sems.failures:'')):'';if(j.ota)$('otast').textContent=`${t('fw_running','Running')}: ${j.fw} (${j.ota.slot})`+(j.ota.trial?' · '+t('fw_trial','on trial'):'')+(j.ota.rolled_back?' · '+t('fw_rb','went back from')+' '+j.ota.rb_from:'');$('hw').textContent=JSON.stringify(j,null,2);$('prod').textContent='';$('about').textContent=j.product+' '+j.fw+' · '+j.chip+' · ID '+j.id;
  fetch('/api/v1/log.csv',{method:'HEAD'}).catch(()=>{});$('lsize').textContent=(j.log_kb!==undefined?j.log_kb+' KB':'')}
 let TH=null,palDirty=false;const PK=['bg','surface','line','text','muted','ring','wave1','wave2','accent'];
 function applyPal(p){const r=document.documentElement.style;r.setProperty('--bg',p.bg);r.setProperty('--card',p.surface);r.setProperty('--line',p.line);r.setProperty('--tx',p.text);r.setProperty('--mut',p.muted);r.setProperty('--acc',p.accent)}

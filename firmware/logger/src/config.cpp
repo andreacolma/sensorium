@@ -1,4 +1,5 @@
 #include "config.h"
+#include "sems.h"
 #include "version.h"
 #include "board.h"
 #include <LittleFS.h>
@@ -64,6 +65,11 @@ void configToJson(JsonDocument& doc, bool secrets) {
   i["pwr_pin"] = cfg.pwr_pin; i["pwr_high"] = cfg.pwr_high; i["pwr_off_ms"] = cfg.pwr_off_ms;
   JsonObject wd = doc["wd"].to<JsonObject>();
   wd["on"] = cfg.wd.on; wd["data_min"] = cfg.wd.data_min; wd["wifi_min"] = cfg.wd.wifi_min;
+  JsonObject sm = doc["sems"].to<JsonObject>();
+  sm["on"] = cfg.sems.on; sm["account"] = cfg.sems.account; sm["station"] = cfg.sems.station;
+  sm["poll_s"] = cfg.sems.poll_s; sm["stats_s"] = cfg.sems.stats_s;
+  sm["pwd_set"] = cfg.sems.pwd[0] != 0;
+  if (secrets) sm["pwd"] = cfg.sems.pwd;
   doc["sample_s"] = cfg.sample_s; doc["log_s"] = cfg.log_s;
   JsonObject d = doc["display"].to<JsonObject>();
   d["ctrl"] = cfg.disp.ctrl; d["inv"] = cfg.disp.inv; d["bgr"] = cfg.disp.bgr; d["rot"] = cfg.disp.rot;
@@ -153,6 +159,17 @@ bool configFromJson(JsonVariantConst j) {
     }
   }
   if (j["sensors_auto"].is<bool>()) cfg.sensors_auto = j["sensors_auto"];
+  JsonVariantConst sm = j["sems"];
+  if (!sm.isNull()) {
+    if (sm["on"].is<bool>()) { if (cfg.sems.on != sm["on"].as<bool>()) reboot = true; cfg.sems.on = sm["on"]; }
+    if (sm["account"].is<const char*>()) CPYF(cfg.sems.account, sm["account"]);
+    if (sm["station"].is<const char*>()) CPYF(cfg.sems.station, sm["station"]);
+    if (sm["poll_s"].is<int>()) cfg.sems.poll_s = max(20, sm["poll_s"].as<int>());
+    if (sm["stats_s"].is<int>()) cfg.sems.stats_s = max(120, sm["stats_s"].as<int>());
+    if (sm["pwd"].is<const char*>()) CPYF(cfg.sems.pwd, sm["pwd"]);              // gia' trasformata (backup)
+    if (sm["pass"].is<const char*>() && sm["pass"].as<const char*>()[0])          // password in chiaro dal form
+      semsPasswordToPwd(sm["pass"], cfg.sems.pwd, sizeof(cfg.sems.pwd));
+  }
   JsonVariantConst wd = j["wd"];
   if (!wd.isNull()) {
     if (wd["on"].is<bool>()) cfg.wd.on = wd["on"];

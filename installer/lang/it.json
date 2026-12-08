@@ -157,6 +157,15 @@
     "fw_confirm": "Aggiornare il firmware adesso? Alla fine il dispositivo si riavvia.",
     "fw_ok": "Fatto, riavvio con la versione",
     "fw_err": "Aggiornamento rifiutato",
-    "fw_sending": "Caricamento in corso, non spegnere..."
+    "fw_sending": "Caricamento in corso, non spegnere...",
+    "sems": "GoodWe SEMS+ (impianto fotovoltaico)",
+    "sems_note": "Legge il tuo impianto dal portale SEMS+ via internet, in sola lettura: fotovoltaico, casa, rete, batteria e totali di oggi. API non ufficiale: GoodWe può cambiarla. Il login da qui chiude la sessione della pagina web di SEMS+ (l'app del telefono non viene toccata).",
+    "sems_on": "Attivo (riavvia)",
+    "sems_acc": "Account SEMS+ (email)",
+    "sems_pw": "Password",
+    "sems_st": "ID impianto",
+    "sems_poll": "Valori in tempo reale ogni (s)",
+    "sems_stats": "Totali ogni (s)",
+    "unchanged": "(invariata)"
   }
 }

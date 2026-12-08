@@ -1,5 +1,6 @@
 #include "sensors.h"
 #include "i2cbus.h"
+#include "sems.h"
 
 Sensor  sensors[MAX_SENSORS];
 uint8_t nSensorsRt = 0;
@@ -88,6 +89,19 @@ void sensorsBuild() {
     if (di->kind == K_POWER) { addChannel(nSensorsRt, CALC_P); addChannel(nSensorsRt, CALC_E); }
     nSensorsRt++;
   }
+  // fonte di rete GoodWe SEMS+, se attiva
+  if (cfg.sems.on && nSensorsRt < MAX_SENSORS) {
+    Sensor& s = sensors[nSensorsRt];
+    s.info = &SEMS_INFO; s.addr = 0;
+    s.drv = SEMS_INFO.create(0);
+    s.ok = s.drv->begin();
+    s.failStreak = 0; s.errors = 0; s.reads = 0; s.recoveries = 0; s.lastOkMs = millis();
+    s.state = SS_ERROR;                          // finche' non arriva il primo dato
+    s.firstCh = nChannels; s.nCh = 0;
+    energyWh[nSensorsRt] = 0;
+    for (uint8_t k = 0; k < s.drv->nChannels(); k++) addChannel(nSensorsRt, s.drv->channel(k));
+    nSensorsRt++;
+  }
 }
 
 static ChState evalState(Channel& c) {
@@ -108,11 +122,14 @@ void sensorsSample() {
   if (nSensorsRt && i2cBusStuck()) { i2cRecover(); recovered = true; }
   for (int s = 0; s < nSensorsRt; s++) {
     Sensor& se = sensors[s];
-    float raw[8];
-    for (int k = 0; k < 8; k++) raw[k] = NAN;
+    float raw[12];
+    for (int k = 0; k < 12; k++) raw[k] = NAN;
     se.reads++;
     bool ok = se.drv->read(raw);
-    if (!ok) {
+    if (!ok && se.info->kind == K_NET) {
+      // fonte di rete: nessun recupero del bus, il task di rete gestisce i tentativi
+      se.errors++; se.ok = false; se.state = SS_ERROR;
+    } else if (!ok) {
       se.errors++;
       se.failStreak++;
       // presenza: il sensore risponde al suo indirizzo? (distingue "dati errati" da "sparito o bloccato")

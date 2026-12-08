@@ -1,5 +1,6 @@
 #include "serialproto.h"
 #include "ota.h"
+#include "sems.h"
 #include "version.h"
 #include "board.h"
 #include "config.h"
@@ -71,6 +72,8 @@ void hwToJson(JsonDocument& doc) {
   w["on"] = cfg.wd.on; w["last"] = wdLastReason();
   doc["reset"] = resetReasonName();
   otaToJson(doc["ota"].to<JsonObject>());
+  semsToJson(doc["sems"].to<JsonObject>());
+  doc["heap_free"] = ESP.getFreeHeap(); doc["heap_min"] = ESP.getMinFreeHeap();
   doc["uptime"] = millis() / 1000;
   sensorsToJson(doc["sensors"].to<JsonArray>(), false);
   JsonObject n = doc["net"].to<JsonObject>();

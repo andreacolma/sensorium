@@ -17,6 +17,11 @@ Rough order, not a promise. Items further down are further away.
 
 ## Later
 
+- More network sources on the same model as GoodWe SEMS+ (v0.4.0): local
+  GoodWe UDP, Shelly, Modbus TCP meters, another Sensorium node.
+- SEMS+: verify the portal certificate (CA in firmware), history backfill
+  with `statistics`, monthly and yearly totals.
+
 ### Battery and field use
 
 Two levels, from simple to extreme.

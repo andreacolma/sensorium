@@ -6,7 +6,7 @@
 // ---- Interfaccia dei driver -------------------------------------------------
 struct ChannelDef { const char* suffix; const char* name; const char* unit; uint8_t decimals; };
 
-enum SensorKind : uint8_t { K_TH, K_TC, K_LIGHT, K_POWER, K_ADC };
+enum SensorKind : uint8_t { K_TH, K_TC, K_LIGHT, K_POWER, K_ADC, K_NET };   // K_NET: fonte di rete, non I2C
 
 class SensorDriver {
 public:
@@ -31,6 +31,7 @@ struct DriverInfo {
 extern const DriverInfo DRIVERS[];
 extern const uint8_t N_DRIVERS;
 const DriverInfo* driverByModel(const char* model);
+extern const DriverInfo SEMS_INFO;   // fonte di rete GoodWe SEMS+, aggiunta da sensorsBuild se attiva
 
 // ---- Runtime ----------------------------------------------------------------
 enum ChState : uint8_t { ST_OK = 0, ST_WARN = 1, ST_ALARM = 2, ST_NA = 3 };
