@@ -104,20 +104,24 @@ Two levels, from simple to extreme.
   clearly and marks the data as "time not reliable".
 - **Vertical profiles (CTD-style)**, with a depth sensor (MS5837): a capture
   during descent / ascent, plotted as salinity and temperature vs depth.
-- **Comparison with a professional instrument** (double check of the
-  descent profile):
-  - export the profile binned by pressure (e.g. every 0.5 or 1 dbar), with
-    temperature, conductivity, salinity and the number of samples per bin;
-  - compare on pressure (dbar), not on depth: the professional CTD and
-    Sensorium may convert pressure to depth differently (density, latitude);
-  - import the reference file (CSV; common CTD export formats to check),
-    align by pressure, show both profiles overlaid and the differences per
-    bin, with bias and RMS for each quantity;
-  - the result can feed back into the calibration profile (offset / gain),
-    keeping a record of which comparison produced which correction;
-  - field notes for the guide: start both instruments together and mark the
-    moment with the button at the surface; descend slowly and compare the
-    downcast (sensors have different response times).
+- **Export for comparison with other instruments** (the researchers do the
+  matching themselves; e.g. a Suunto dive computer, others may use other
+  instruments): raw capture with timestamp, pressure, depth, temperature,
+  conductivity, salinity; plus the profile binned by pressure (e.g. every
+  0.5 or 1 dbar) with the number of samples per bin. Plain CSV, clear
+  headers with units, metadata header. No import or comparison in Sensorium.
+- **Bluetooth LE for field work** (on a boat, far from any network): AP mode
+  works but is slow to use, so the companion app talks BLE:
+  - status at a glance: battery, RTC time, free storage, last capture;
+  - start / stop / label captures, mark events;
+  - list captures and download them to the phone (small files);
+  - set the clock from the phone (RTC);
+  - change the most common settings.
+  - Notes: BLE adds code and RAM, so it fits the ESP32-S3 family first (and
+    S3 supports the faster 2M PHY); on the classic ESP32 to be evaluated
+    against the 1.625 MB slot. A first step before the native app: a web
+    page using Web Bluetooth (works in Chrome on Android and desktop, not in
+    Safari on iPhone).
 
 ### Dedicated Sensorium board
 
@@ -209,6 +213,9 @@ professional use.
 - Siting guide (height, shade, airflow, distance from walls).
 
 ### Companion app (Android / iOS)
+
+Priority raised by field research: downloading data and operating the node
+over Bluetooth LE on a boat (see "Research and education").
 
 Open the app, it finds every Sensorium node on the local network, shows all
 values together and lets the user build a simple dashboard across nodes.
