@@ -104,6 +104,20 @@ Two levels, from simple to extreme.
   clearly and marks the data as "time not reliable".
 - **Vertical profiles (CTD-style)**, with a depth sensor (MS5837): a capture
   during descent / ascent, plotted as salinity and temperature vs depth.
+- **Comparison with a professional instrument** (double check of the
+  descent profile):
+  - export the profile binned by pressure (e.g. every 0.5 or 1 dbar), with
+    temperature, conductivity, salinity and the number of samples per bin;
+  - compare on pressure (dbar), not on depth: the professional CTD and
+    Sensorium may convert pressure to depth differently (density, latitude);
+  - import the reference file (CSV; common CTD export formats to check),
+    align by pressure, show both profiles overlaid and the differences per
+    bin, with bias and RMS for each quantity;
+  - the result can feed back into the calibration profile (offset / gain),
+    keeping a record of which comparison produced which correction;
+  - field notes for the guide: start both instruments together and mark the
+    moment with the button at the surface; descend slowly and compare the
+    downcast (sensors have different response times).
 
 ### Dedicated Sensorium board
 
