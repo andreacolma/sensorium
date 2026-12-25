@@ -68,6 +68,32 @@ Two levels, from simple to extreme.
   document probe drift and biofouling in long immersions.
 - Guide: sealed enclosure, desiccant, condensation, offline retrieval.
 
+#### Requested by a marine biologist (first real research user)
+
+- **Analog sensor profiles** (salinity first, then pH, ORP, generic 0-3.3 V
+  or 4-20 mA): a user-defined channel on an ADS1115 input with name, unit,
+  multi-point calibration (2-3 standard solutions, linear or polynomial),
+  optional temperature compensation from another channel, and a formula
+  preset. Profiles are files: saved, exported, shared, reused on other nodes.
+  Calibration wizard: "put the probe in solution A, press capture".
+  - Salinity: conductivity probe, temperature-compensated (about 2 %/°C),
+    converted to practical salinity (PSS-78). Seawater is about 50 mS/cm: use
+    a high-range (K=10) probe and a board with AC excitation. Probes in the
+    same water need galvanic isolation, or they disturb each other (EC + pH).
+- **Capture sessions** for short surveys: start / stop, or a fixed burst of
+  N seconds at a higher rate (e.g. 1-10 Hz). Each capture gets a number, a
+  time and an optional label; saved with a capture-id column (or one CSV per
+  capture), listed and downloadable separately. Continuous logging can go on
+  at the normal rate in the meantime.
+- **External button**, because the touch screen is unusable underwater:
+  configurable GPIO, debounced. Short press: start / stop capture; long press:
+  mark an event. Feedback without the display: LED blink codes (visible
+  through a clear housing), buzzer where the board has one.
+  - Through a sealed enclosure without holes: a reed switch or Hall sensor
+    inside, operated by a magnet outside.
+- **Vertical profiles (CTD-style)**, with a depth sensor (MS5837): a capture
+  during descent / ascent, plotted as salinity and temperature vs depth.
+
 ### Dedicated Sensorium board
 
 Separate repository (`sensorium-board`): KiCad sources, Gerbers, BOM and
