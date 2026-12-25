@@ -119,9 +119,19 @@ Two levels, from simple to extreme.
   - change the most common settings.
   - Notes: BLE adds code and RAM, so it fits the ESP32-S3 family first (and
     S3 supports the faster 2M PHY); on the classic ESP32 to be evaluated
-    against the 1.625 MB slot. A first step before the native app: a web
-    page using Web Bluetooth (works in Chrome on Android and desktop, not in
-    Safari on iPhone).
+    against the 1.625 MB slot.
+  - Users have both iPhone and Android, and Web Bluetooth does not work in
+    Safari on iPhone: native apps for both, from one cross-platform codebase.
+- **Spectral light: AS7343 driver** (ams-OSRAM, I2C 0x39, about 380-1000 nm,
+  13 light channels + flicker; Qwiic/STEMMA QT breakouts from SparkFun,
+  Adafruit, Pimoroni). Log the raw counts of every channel together with
+  gain and integration time, so the data can be compared later; optional
+  normalised values. Notes for the guide: the readings are relative unless
+  the sensor is calibrated; the clear housing changes the spectrum (many
+  plastics cut UV), so calibrate with the housing on; a diffuser may be
+  needed. Readings tied to captures and to button events, so a photo taken at
+  that moment (phone/camera clock set from the same time) can be matched.
+  The newer TCS3448 (address 0x59) could share the driver.
 
 ### Dedicated Sensorium board
 
