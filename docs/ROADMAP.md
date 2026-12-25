@@ -137,27 +137,12 @@ Two levels, from simple to extreme.
   that moment (phone/camera clock set from the same time) can be matched.
   The newer TCS3448 (address 0x59) could share the driver.
 
-#### Wrist (or belt) dive unit, 30-40 m
+#### Hardware for field research
 
-- Hardware outside the firmware scope, noted here so the firmware fits it:
-  probably a custom board sized for an existing housing, or a 3D-printed one.
-- Depth 30-40 m = about 4-5 bar absolute; design with a safety margin and
-  test in a pressure pot before any dive. Sensor: MS5837-30BA (the 02BA
-  variant only covers about 10 m).
-- 3D-printed housing: SLA resin or ABS. FDM parts are porous and leak under
-  pressure unless sealed (epoxy coating; vapour smoothing helps); seal with
-  O-rings in standard glands, not with glue alone.
-- Light / spectral sensor: rather than a locally thinner wall (it flexes at
-  pressure and most resins absorb UV), a separate optical window sealed with
-  an O-ring: UV-transmitting acrylic, or glass / fused quartz if UV matters.
-  Calibrate the spectral readings with the window fitted.
-- Display seen through a clear window; the firmware dims or switches it off
-  when not needed (battery).
-- Controls: Hall sensors inside, magnets outside (no holes). How many,
-  their size and spacing to be decided with the researcher, for use with
-  gloves. Firmware maps them as configurable buttons (short / long press).
-- No radio underwater: BLE and Wi-Fi only on the boat. Sealed charging
-  (wireless or external magnetic contacts) to avoid opening the housing.
+The dive hardware (wrist or belt unit, housing, custom board) is a separate
+project, outside Sensorium. Sensorium provides the firmware functions above
+(captures, profiles, Hall buttons, RTC, BLE, export) so that hardware can use
+them.
 
 ### Dedicated Sensorium board
 
