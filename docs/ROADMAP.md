@@ -87,10 +87,21 @@ Two levels, from simple to extreme.
   at the normal rate in the meantime.
 - **External button**, because the touch screen is unusable underwater:
   configurable GPIO, debounced. Short press: start / stop capture; long press:
-  mark an event. Feedback without the display: LED blink codes (visible
-  through a clear housing), buzzer where the board has one.
+  mark an event.
+- **Feedback through a clear housing**: the display stays visible, so it is
+  the main feedback. A dedicated "capture" page: large REC indicator,
+  capture number, elapsed time, live values in large digits, battery, time.
+  Touch locked while in the field (water and pressure can cause false
+  touches); unlock with the button. An extra LED on a configurable GPIO (and
+  the buzzer where the board has one) as a secondary signal.
   - Through a sealed enclosure without holes: a reed switch or Hall sensor
     inside, operated by a magnet outside.
+- **Both kinds of profile are wanted**: calibration profiles for the analog
+  sensors and vertical profiles below.
+- **RTC mandatory in this mode**: underwater and in the field there is no
+  NTP, so timestamps come from a battery-backed RTC (DS3231 or the board's
+  own, e.g. PCF85063). Without a valid RTC time the capture mode warns
+  clearly and marks the data as "time not reliable".
 - **Vertical profiles (CTD-style)**, with a depth sensor (MS5837): a capture
   during descent / ascent, plotted as salinity and temperature vs depth.
 
