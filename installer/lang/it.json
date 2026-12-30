@@ -26,7 +26,8 @@
   "max": "max",
   "wizard": "Configurazione guidata",
   "sensor_missing": "assente",
-  "sensor_error": "errore"
+  "sensor_error": "errore",
+  "sensor_wait": "in attesa"
  },
  "web": {
   "nav_dash": "Valori",
@@ -70,7 +71,7 @@
   "lang_en": "Torna all'inglese",
   "config": "Configurazione",
   "export": "Esporta",
-  "export_s": "Esporta con password WiFi",
+  "export_s": "Esporta con le password (backup personale)",
   "import": "Importa",
   "reboot": "Riavvia",
   "copy": "Copia per una segnalazione",
@@ -176,6 +177,11 @@
   "sems_none": "Nessun impianto: incolla qui sotto l'indirizzo della sua pagina.",
   "sems_notfound": "Nessun ID di impianto trovato nel testo.",
   "sems_save": "Ricordati di salvare.",
-  "state": "Stato"
+  "state": "Stato",
+  "ss_wait": "in attesa dei dati",
+  "sems_test": "Prova login",
+  "wifi_more": "Altre reti Wi-Fi (si collega alla più forte disponibile)",
+  "wifi_add": "Aggiungi rete",
+  "wifi_more_note": "L'IP statico vale solo per la rete principale; le altre usano DHCP."
  }
 }

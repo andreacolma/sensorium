@@ -59,6 +59,12 @@ void configToJson(JsonDocument& doc, bool secrets) {
   if (secrets) w["pass"] = cfg.pass;
   w["ap_only"] = cfg.ap_only;
   w["static"] = cfg.st_ip; w["ip"] = cfg.ip; w["gw"] = cfg.gw; w["mask"] = cfg.mask; w["dns"] = cfg.dns;
+  JsonArray xn = w["extra"].to<JsonArray>();
+  for (int k = 0; k < cfg.nWnet; k++) {
+    JsonObject o = xn.add<JsonObject>();
+    o["ssid"] = cfg.wnet[k].ssid; o["pass_set"] = cfg.wnet[k].pass[0] != 0;
+    if (secrets) o["pass"] = cfg.wnet[k].pass;
+  }
   doc["ntp"] = cfg.ntp; doc["tz"] = cfg.tz;
   JsonObject hw = doc["hw"].to<JsonObject>();
   hw["board"] = cfg.board; hw["led_ok"] = cfg.led_ok; hw["ldr_ok"] = cfg.ldr_ok;
@@ -114,6 +120,23 @@ bool configFromJson(JsonVariantConst j) {
     if (w["gw"].is<const char*>()) CPYF(cfg.gw, w["gw"]);
     if (w["mask"].is<const char*>()) CPYF(cfg.mask, w["mask"]);
     if (w["dns"].is<const char*>()) CPYF(cfg.dns, w["dns"]);
+    if (w["extra"].is<JsonArrayConst>()) {
+      // password assente o vuota = invariata (si ritrova per SSID); una rete senza password resta aperta
+      auto old = cfg.wnet; uint8_t nOld = cfg.nWnet;
+      decltype(cfg.wnet) nw = {}; uint8_t n = 0;
+      for (JsonVariantConst e : w["extra"].as<JsonArrayConst>()) {
+        const char* ss = e["ssid"] | "";
+        if (!ss[0] || n >= WIFI_EXTRA) continue;
+        strlcpy(nw[n].ssid, ss, sizeof(nw[n].ssid));
+        const char* pw = e["pass"] | "";
+        if (pw[0]) strlcpy(nw[n].pass, pw, sizeof(nw[n].pass));
+        else for (int k = 0; k < nOld; k++) if (!strcmp(old[k].ssid, ss)) strlcpy(nw[n].pass, old[k].pass, sizeof(nw[n].pass));
+        n++;
+      }
+      bool changed = n != cfg.nWnet || memcmp(nw, cfg.wnet, sizeof(nw)) != 0;
+      memcpy(cfg.wnet, nw, sizeof(nw)); cfg.nWnet = n;
+      if (changed) reboot = true;
+    }
   }
   // la scheda va letta prima di tutto il resto: i pin ammessi dipendono dal profilo
   JsonVariantConst hw = j["hw"];

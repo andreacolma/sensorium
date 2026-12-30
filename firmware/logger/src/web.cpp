@@ -10,6 +10,7 @@
 #include "display.h"
 #include "i18n.h"
 #include "theme.h"
+#include "sems.h"
 #include <WebServer.h>
 #include <LittleFS.h>
 
@@ -144,6 +145,15 @@ static void hConfigExport() {
   String s; serializeJsonPretty(d, s);
   server.sendHeader("Content-Disposition", String("attachment; filename=\"") + cfg.name + "_config.json\"");
   server.send(200, "application/json", s);
+}
+
+static void hSemsTest() {
+  if (!requireAuth()) return;
+  JsonDocument in; parseBody(in);
+  char m[96];
+  bool ok = semsTestLogin(in["account"] | "", in["pass"] | "", m, sizeof(m));
+  JsonDocument d; d["ok"] = ok; d["msg"] = m;
+  sendJson(d);
 }
 
 static void hScan() {
@@ -304,6 +314,7 @@ void webBegin() {
   server.on("/api/v1/config", HTTP_POST, hConfigPost);
   server.on("/api/v1/config/export", HTTP_GET, hConfigExport);
   server.on("/api/v1/scan", HTTP_POST, hScan);
+  server.on("/api/v1/sems/test", HTTP_POST, hSemsTest);
   server.on("/api/v1/lang", HTTP_GET, hLangGet);
   server.on("/api/v1/lang", HTTP_POST, hLangPost);
   server.on("/api/v1/lang", HTTP_DELETE, hLangDelete);

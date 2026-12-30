@@ -29,6 +29,7 @@ static const KV EN[] = {
   {"wizard", "Guided setup"},
   {"sensor_missing", "missing"},
   {"sensor_error", "error"},
+  {"sensor_wait", "waiting"},
   {nullptr, nullptr}
 };
 

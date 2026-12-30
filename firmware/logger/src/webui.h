@@ -68,8 +68,10 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 <div><label>NTP</label><input id="c_ntp"></div></div>
 <h3 data-t="network">Network</h3><div class="row">
 <div><label>SSID</label><input id="c_ssid"></div>
-<div><label data-t="wifi_pass">WiFi password (empty = unchanged)</label><input id="c_pass" type="password"></div>
+<div><label data-t="wifi_pass">WiFi password (empty = unchanged)</label><input id="c_pass" type="password" name="wifi_secret" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true"></div>
 <div><label data-t="ap_only">Access point only</label><input id="c_ap_only" type="checkbox"></div></div>
+<h4 data-t="wifi_more">More WiFi networks (joins the strongest available)</h4><div id="xnets"></div>
+<button class="b s" onclick="XN.length<3&&(XN.push({ssid:'',pass:'',set:false}),drawXN())" data-t="wifi_add">Add network</button> <span class="mut" data-t="wifi_more_note">Static IP applies to the main network only; the others use DHCP.</span>
 <h3 data-t="display">Display</h3><div class="row">
 <div><label data-t="page_s">Page every (s, 0 = fixed)</label><input id="c_page_s" type="number" min="0"></div>
 <div><label data-t="layout">Display pages</label><select id="c_layout"><option value="0" data-t="lay0">Live values + chart</option><option value="1" data-t="lay1">2 charts per page</option><option value="2" data-t="lay2">3 charts per page</option><option value="3" data-t="lay3">Values, then one chart per page</option></select></div>
@@ -98,11 +100,12 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 <div id="semsbox" style="display:none"><h3 data-t="sems">GoodWe SEMS+ (solar plants)</h3>
 <p class="mut" data-t="sems_note">Reads your plants from the SEMS+ portal over the internet, read-only: PV, house, grid, battery and today's totals. Unofficial API: GoodWe may change it. Logging in from here closes the SEMS+ web page session (the phone app is not affected).</p>
 <div class="row"><div><label data-t="sems_on">Enabled (reboots)</label><input id="c_sems_on" type="checkbox"></div>
-<div><label data-t="sems_acc">SEMS+ account (email)</label><input id="c_sems_acc" autocomplete="off"></div>
-<div><label data-t="sems_pw">Password</label><input id="c_sems_pw" type="password" autocomplete="new-password"></div>
+<div><label data-t="sems_acc">SEMS+ account (email)</label><input id="c_sems_acc" name="sems_account_x" autocomplete="off" data-lpignore="true" spellcheck="false"></div>
+<div><label data-t="sems_pw">Password</label><input id="c_sems_pw" type="password" name="sems_secret_x" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true"></div>
 <div><label data-t="sems_poll">Live values every (s)</label><input id="c_sems_poll" type="number" min="20" max="3600"></div>
 <div><label data-t="sems_stats">Totals every (s)</label><input id="c_sems_stats" type="number" min="120" max="3600"></div></div>
 <p class="mut" id="semsst"></p>
+<p><button class="b s" onclick="semsTest()" data-t="sems_test">Test login</button> <span id="semstest" class="mut"></span></p>
 <h4 data-t="sems_plants">Plants</h4><div id="plants"></div>
 <label data-t="sems_paste">Paste the address of a plant page from semsplus.goodwe.com (one per line, also several), or a plant ID</label>
 <textarea id="c_sems_paste" rows="3" style="width:100%"></textarea>
@@ -122,7 +125,7 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 <button class="b s" onclick="delLang()" data-t="lang_en">Back to English</button>
 
 <h3 data-t="config">Configuration</h3>
-<a href="#" onclick="exp(0);return false" data-t="export">Export</a> &middot; <a href="#" onclick="exp(1);return false" data-t="export_s">Export with WiFi password</a>
+<a href="#" onclick="exp(0);return false" data-t="export">Export</a> &middot; <a href="#" onclick="exp(1);return false" data-t="export_s">Export with passwords (personal backup)</a>
 <p><input type="file" id="cfile" accept=".json"><button class="b s" onclick="imp()" data-t="import">Import</button></p>
 <button class="b s" onclick="reboot()" data-t="reboot">Reboot</button>
 </div></section>
@@ -154,7 +157,7 @@ async function poll(){try{const r=await fetch('/api/v1/state');st=await r.json()
  if(!st.time_ok){fetch('/api/v1/time?e='+Math.floor(Date.now()/1000),{method:'POST'})}
  const d=new Date(st.time*1000);$('clock').textContent=st.time_ok?d.toLocaleString():t('no_time','time not set');
  const g=$('cards');if(!st.ch.length){$('dashmsg').textContent=t('no_sensors','No sensors configured. Go to Settings and scan the bus.')}else $('dashmsg').textContent='';
- g.innerHTML=st.ch.map(c=>`<div class="card st${c.st}"><div class="n">${c.name}</div><span class="v">${fmt(c)}</span><span class="u">${c.unit}</span>${c.ss&&c.ss!=='ok'?`<div class="n" style="color:var(--${c.ss==='missing'?'al':'warn'})">${t('ss_'+c.ss,c.ss==='missing'?'sensor not responding':'sensor error')}</div>`:''}</div>`).join('');
+ g.innerHTML=st.ch.map(c=>`<div class="card st${c.st}"><div class="n">${c.name}</div><span class="v">${fmt(c)}</span><span class="u">${c.unit}</span>${c.ss&&c.ss!=='ok'?`<div class="n" style="color:var(--${c.ss==='missing'?'al':'warn'})">${t('ss_'+c.ss,c.ss==='missing'?'sensor not responding':c.ss==='wait'?'waiting for data':'sensor error')}</div>`:''}</div>`).join('');
 }catch(e){}}
 const CC=['var(--acc)','#5fb3d9','#7ccf8a','#e07a8a','#b48ee0','#e0c46a','#6ad0c4','#d99a5f'];let CD=null,HID=new Set();
 try{HID=new Set(JSON.parse(localStorage.getItem('hid')||'[]'))}catch(e){}
@@ -208,9 +211,9 @@ async function login(){auth='Basic '+btoa('admin:'+$('pw').value);const r=await 
  if(r.ok){ss('auth',auth);showLogin(false);openSet()}else{auth='';alert(t('bad_pw','Wrong password'))}}
 async function openSet(){if(!auth){showLogin(true);return}try{const r=await api('/api/v1/config');cfg=await r.json();showLogin(false);fill()}catch(e){}}
 function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$('c_log_s').value=cfg.log_s;$('c_tz').value=cfg.tz;$('c_ntp').value=cfg.ntp;
- $('c_ssid').value=cfg.wifi.ssid;$('c_ap_only').checked=cfg.wifi.ap_only;$('c_page_s').value=cfg.display.page_s;$('c_layout').value=cfg.display.layout||0;$('c_bright').value=cfg.display.bright;$('c_deg').value=((cfg.display.rot-1)&3)*90;$('c_mirror').checked=!!(cfg.display.rot&4);$('tmsg').textContent=cfg.touch.ok?'':t('touch_needed','Touch is not calibrated for this rotation.');fillTheme();
+ $('c_ssid').value=cfg.wifi.ssid;XN=(cfg.wifi.extra||[]).map(n=>({ssid:n.ssid,pass:'',set:!!n.pass_set}));drawXN();$('c_ap_only').checked=cfg.wifi.ap_only;$('c_page_s').value=cfg.display.page_s;$('c_layout').value=cfg.display.layout||0;$('c_bright').value=cfg.display.bright;$('c_deg').value=((cfg.display.rot-1)&3)*90;$('c_mirror').checked=!!(cfg.display.rot&4);$('tmsg').textContent=cfg.touch.ok?'':t('touch_needed','Touch is not calibrated for this rotation.');fillTheme();
  $('c_i2c_khz').value=cfg.i2c.khz;$('c_i2c_swap').checked=cfg.i2c.swap;{const sp=$('c_pwr_pin');while(sp.options.length>1)sp.remove(1);const lp=(cfg.hw&&cfg.hw.led_pins)||[4,16,17];['R','G','B'].forEach((c,k)=>{const o=document.createElement('option');o.value=lp[k];o.textContent='GPIO'+lp[k]+' (LED '+c+')';sp.appendChild(o)});const o=document.createElement('option');o.value=1;o.textContent='GPIO1 (TX: serial off)';sp.appendChild(o);sp.value=cfg.i2c.pwr_pin}$('c_pwr_high').checked=cfg.i2c.pwr_high;$('c_pwr_off_ms').value=cfg.i2c.pwr_off_ms;$('c_wd_on').checked=cfg.wd.on;$('c_wd_data').value=cfg.wd.data_min;$('c_wd_wifi').value=cfg.wd.wifi_min;if(cfg.sems){PL=(cfg.sems.plants||[]).map(p=>({id:p.id,name:p.name}));drawPlants();$('c_sems_on').checked=cfg.sems.on;$('c_sems_acc').value=cfg.sems.account;$('c_sems_poll').value=cfg.sems.poll_s;$('c_sems_stats').value=cfg.sems.stats_s;$('c_sems_pw').value='';$('c_sems_pw').placeholder=cfg.sems.pwd_set?t('unchanged','(unchanged)'):''}
- $('sensl').innerHTML=cfg.sensors.length?cfg.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)}`).join('<br>'):t('none','none');fetch('/api/v1/hw').then(r=>r.json()).then(h=>{$('sensl').innerHTML=h.sensors.length?h.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)} · <b style="color:var(--${s.state==='ok'?'ok':s.state==='missing'?'al':'warn'})">${t('ss_'+s.state,s.state)}</b> · ${s.reads} ${t('reads','reads')}, ${s.errors} ${t('errors','errors')}, ${s.recoveries} ${t('recoveries','recoveries')}`).join('<br>')+`<br><span class="mut">${t('power_cycles','Power cycles')}: ${h.i2c.power_cycles} · ${t('bus_recoveries','Bus recoveries')}: ${h.i2c.recoveries}</span>`:t('none','none')})
+ $('sensl').innerHTML=cfg.sensors.length?cfg.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)}`).join('<br>'):t('none','none');fetch('/api/v1/hw').then(r=>r.json()).then(h=>{$('sensl').innerHTML=h.sensors.length?h.sensors.map(s=>`${s.model} @ 0x${s.addr.toString(16)} · <b style="color:var(--${s.state==='ok'?'ok':s.state==='missing'?'al':'warn'})">${t('ss_'+s.state,s.state==='wait'?'waiting for data':s.state)}</b>${s.detail?' · <span class="mut">'+esc(s.detail)+'</span>':''} · ${s.reads} ${t('reads','reads')}${s.net?'':`, ${s.errors} ${t('errors','errors')}, ${s.recoveries} ${t('recoveries','recoveries')}`}`).join('<br>')+`<br><span class="mut">${t('power_cycles','Power cycles')}: ${h.i2c.power_cycles} · ${t('bus_recoveries','Bus recoveries')}: ${h.i2c.recoveries}</span>`:t('none','none')})
  const ids=(st&&st.ch)||[];const nv=v=>v===null||v===undefined?'':v;
  $('cht').innerHTML=`<tr><th>${t('channel','Channel')}</th><th>${t('name','Name')}</th><th>${t('gain','Gain')}</th><th>${t('offset','Offset')}</th><th>${t('warn_lo','Warn <')}</th><th>${t('warn_hi','Warn >')}</th><th>${t('al_lo','Alarm <')}</th><th>${t('al_hi','Alarm >')}</th><th>Log</th></tr>`+
  ids.map(c=>{const o=cfg.ch[c.id]||{};return `<tr data-id="${c.id}"><td class="mut">${c.id}</td><td><input value="${nv(o.name)}" placeholder="${c.name}"></td><td><input value="${nv(o.cal_g??1)}"></td><td><input value="${nv(o.cal_o??0)}"></td>
@@ -219,7 +222,7 @@ function fill(){$('c_name').value=cfg.name;$('c_sample_s').value=cfg.sample_s;$(
 async function post(u,b){const r=await api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
 async function saveCfg(){const b={name:$('c_name').value,sample_s:+$('c_sample_s').value,log_s:+$('c_log_s').value,tz:$('c_tz').value,ntp:$('c_ntp').value,
  wifi:{ssid:$('c_ssid').value,ap_only:$('c_ap_only').checked},display:{page_s:+$('c_page_s').value,layout:+$('c_layout').value,bright:+$('c_bright').value,rot:(((+$('c_deg').value/90)+1)&3)|($('c_mirror').checked?4:0)},theme:palChanged()?'custom':$('c_theme').value,pal:curPal(),
- i2c:{khz:+$('c_i2c_khz').value,swap:$('c_i2c_swap').checked,pwr_pin:+$('c_pwr_pin').value,pwr_high:$('c_pwr_high').checked,pwr_off_ms:+$('c_pwr_off_ms').value},wd:{on:$('c_wd_on').checked,data_min:+$('c_wd_data').value,wifi_min:+$('c_wd_wifi').value},sems:{on:$('c_sems_on').checked,account:$('c_sems_acc').value.trim(),plants:PL,poll_s:+$('c_sems_poll').value,stats_s:+$('c_sems_stats').value}};if($('c_pass').value)b.wifi.pass=$('c_pass').value;if($('c_sems_pw').value)b.sems.pass=$('c_sems_pw').value;
+ i2c:{khz:+$('c_i2c_khz').value,swap:$('c_i2c_swap').checked,pwr_pin:+$('c_pwr_pin').value,pwr_high:$('c_pwr_high').checked,pwr_off_ms:+$('c_pwr_off_ms').value},wd:{on:$('c_wd_on').checked,data_min:+$('c_wd_data').value,wifi_min:+$('c_wd_wifi').value},sems:{on:$('c_sems_on').checked,account:$('c_sems_acc').value.trim(),plants:PL,poll_s:+$('c_sems_poll').value,stats_s:+$('c_sems_stats').value}};if($('c_pass').value)b.wifi.pass=$('c_pass').value;b.wifi.extra=XN.filter(n=>n.ssid.trim()).map(n=>{const o={ssid:n.ssid.trim()};if(n.pass)o.pass=n.pass;return o});if($('c_sems_pw').value)b.sems.pass=$('c_sems_pw').value;
  const r=await post('/api/v1/config',b);await loadTheme();document.querySelectorAll('img[src^="/logo"]').forEach(i=>i.src='/logo?'+Date.now());msg(r.reboot?t('saved_reboot','Saved. Reboot to apply network or bus changes.'):t('saved','Saved.'))}
 async function saveCh(){const ch={};const num=v=>v.trim()===''?null:parseFloat(v);
  document.querySelectorAll('#cht tr[data-id]').forEach(r=>{const i=r.querySelectorAll('input');ch[r.dataset.id]={name:i[0].value,cal_g:num(i[1].value)??1,cal_o:num(i[2].value)??0,
@@ -231,6 +234,10 @@ async function scan(){$('scanr').textContent='...';const r=await api('/api/v1/sc
 async function clearLog(){if(!confirm(t('confirm_clear','Delete the log and the archive?')))return;if(!auth){alert(t('login_first','Log in from Settings first'));return}await api('/api/v1/log/clear',{method:'POST'});loadHw()}
 async function upLang(){const f=$('lfile').files[0];if(!f)return;const j=JSON.parse(await f.text());const r=await post('/api/v1/lang',j);if(r.ok)location.reload()}
 async function delLang(){await api('/api/v1/lang',{method:'DELETE'});location.reload()}
+let XN=[];
+function drawXN(){$('xnets').innerHTML=XN.length?'<table>'+XN.map((n,i)=>`<tr><td><input class="xs" data-i="${i}" value="${esc(n.ssid)}" placeholder="SSID" maxlength="32" autocomplete="off" data-lpignore="true"></td><td><input class="xp" data-i="${i}" type="password" placeholder="${n.set?t('unchanged','(unchanged)'):t('password','Password')}" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true"></td><td><button class="b s" onclick="XN.splice(${i},1);drawXN()">✕</button></td></tr>`).join('')+'</table>':'';
+ document.querySelectorAll('#xnets .xs').forEach(e=>e.oninput=()=>XN[+e.dataset.i].ssid=e.value);document.querySelectorAll('#xnets .xp').forEach(e=>e.oninput=()=>XN[+e.dataset.i].pass=e.value)}
+async function semsTest(){const o=$('semstest');o.textContent='…';try{const r=await api('/api/v1/sems/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:$('c_sems_acc').value.trim(),pass:$('c_sems_pw').value})});const j=await r.json();o.innerHTML=`<b style="color:var(--${j.ok?'ok':'al'})">${esc(j.msg||'')}</b>`}catch(e){o.textContent=e.message}}
 async function exp(s){const r=await api('/api/v1/config/export'+(s?'?secrets=1':''));const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(cfg?cfg.name:'config')+'_config.json';a.click()}
 async function imp(){const f=$('cfile').files[0];if(!f)return;const j=JSON.parse(await f.text());delete j.name;const r=await post('/api/v1/config',j);msg(r.reboot?t('saved_reboot','Saved. Reboot to apply.'):t('saved','Saved.'))}
 async function reboot(){if(confirm(t('confirm_reboot','Reboot the device?'))){await api('/api/v1/reboot',{method:'POST'});msg(t('rebooting','Rebooting...'))}}

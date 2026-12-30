@@ -49,7 +49,7 @@ struct Channel {
 };
 
 // stato di un sensore: risponde e da' dati validi / risponde ma i dati sono errati / non risponde all'indirizzo
-enum SensorState : uint8_t { SS_OK = 0, SS_ERROR = 1, SS_MISSING = 2 };
+enum SensorState : uint8_t { SS_OK = 0, SS_ERROR = 1, SS_MISSING = 2, SS_WAIT = 3 };   // SS_WAIT: fonte di rete senza ancora dati
 
 struct Sensor {
   const DriverInfo* info;
@@ -63,7 +63,8 @@ struct Sensor {
   int8_t firstCh; uint8_t nCh;
 };
 
-extern uint32_t sensorsLastGoodMs;   // ultimo campione valido di un sensore qualsiasi (per il watchdog)
+extern uint32_t sensorsLastGoodMs;   // ultimo campione valido di un sensore I2C (per il watchdog)
+extern uint8_t nSensorsI2c;          // sensori I2C (le fonti di rete non contano per il watchdog dei dati)
 const char* sensorStateName(SensorState s);
 
 extern Sensor  sensors[MAX_SENSORS];

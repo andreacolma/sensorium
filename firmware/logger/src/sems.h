@@ -18,3 +18,6 @@ void semsBegin();                          // avvia il task se abilitato
 bool semsGet(uint8_t p, float* out, uint32_t& flowAgeS, uint32_t& statsAgeS);
 void semsToJson(JsonObject o);             // stato per pagina web e @HW
 void semsPasswordToPwd(const char* password, char* out, size_t outLen);   // base64(md5 hex)
+// prova il login (account/password vuoti = quelli salvati); out = esito leggibile
+bool semsTestLogin(const char* account, const char* password, char* out, size_t n);
+void semsPlantStatus(uint8_t p, char* out, size_t n);   // ultimo stato dell'impianto (o dell'account)

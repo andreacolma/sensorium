@@ -455,7 +455,7 @@ async function stTouch() {
   // una calibrazione rimasta in memoria non deve influire: si riparte da zero
   await cmd({ cmd: 'config_set', cfg: { touch: { ok: false } } });
   await cmd({ cmd: 'touch', on: true });
-  let warn = '';
+  let warn = '', lastTapMs = 0;
   for (let i = 0; i < targets.length; i++) {
     card('st_touch', `<p>${esc(u('t_hint'))}</p><p class="big">${i + 1} / 4</p>${warn ? `<p class="bad">${esc(warn)}</p>` : ''}<p class="mut">${esc(u('t_waiting'))}…</p>`,
       btn('trs', 't_restart', true) + skipBtn());
@@ -465,11 +465,17 @@ async function stTouch() {
     on('trs', () => { restart = true; listeners.clear(); stTouch(); });
     await cmd({ cmd: 'pattern', p: 'target', x: targets[i][0], y: targets[i][1] });
     let t;
-    try { t = await waitFor(evt('touch'), 60000); } catch (e) { if (!aborted && !restart) quit('skip'); return; }
-    if (aborted || restart) return;
+    // un rimbalzo del tocco precedente (stesso punto, subito dopo) si ignora in silenzio
+    for (;;) {
+      try { t = await waitFor(evt('touch'), 60000); } catch (e) { if (!aborted && !restart) quit('skip'); return; }
+      if (aborted || restart) return;
+      const prev = raw[raw.length - 1];
+      if (prev && Date.now() - lastTapMs < 1500 && Math.hypot(prev.x - t.x, prev.y - t.y) < 400) continue;
+      break;
+    }
     // ogni bersaglio e' lontano dagli altri: un tocco vicino a uno precedente e' sicuramente sbagliato
-    if (raw.some(p => Math.hypot(p.x - t.x, p.y - t.y) < 600)) { warn = u('t_far'); i--; continue; }
-    raw.push(t);
+    if (raw.some(p => Math.hypot(p.x - t.x, p.y - t.y) < 400)) { warn = u('t_far'); lastTapMs = Date.now(); i--; continue; }
+    raw.push(t); lastTapMs = Date.now();
   }
   // i quattro punti devono formare un rettangolo: lati 0-1 e 3-2 lungo un asse, 0-3 e 1-2 lungo l'altro, con lo stesso verso
   const d = (a, b) => ({ x: raw[b].x - raw[a].x, y: raw[b].y - raw[a].y });
@@ -480,7 +486,7 @@ async function stTouch() {
     Math.abs(main(top)) > 3 * Math.abs(cross(top)) && Math.abs(main(bot)) > 3 * Math.abs(cross(bot)) &&
     Math.abs(cross(lef)) > 3 * Math.abs(main(lef)) && Math.abs(cross(rig)) > 3 * Math.abs(main(rig)) &&
     Math.sign(main(top)) === Math.sign(main(bot)) && Math.sign(cross(lef)) === Math.sign(cross(rig)) &&
-    Math.abs(main(top)) > 1000 && Math.abs(cross(lef)) > 1000;
+    Math.abs(main(top)) > 800 && Math.abs(cross(lef)) > 800;
   if (!okRect) {
     card('st_touch', `<p class="bad">${esc(u('t_bad'))}</p>`, btn('trs', 't_restart') + skipBtn());
     on('trs', () => stTouch()); on('skip', () => quit('skip'));

@@ -46,7 +46,7 @@ void wdLoop() {
   uint32_t now = millis();
   if (netConnected() || cfg.ap_only || !cfg.ssid[0]) lastWifiMs = now;
   if (!cfg.wd.on) return;
-  if (nSensorsRt > 0) {
+  if (nSensorsI2c > 0) {                    // le fonti di rete non si aggiustano riavviando
     uint32_t ref = sensorsLastGoodMs > bootMs ? sensorsLastGoodMs : bootMs;
     if (now - ref > cfg.wd.data_min * 60000UL) reboot(1);
   }

@@ -21,6 +21,7 @@ static size_t lineLen = 0;
 static bool liveOn = false, ldrOn = false, touchOn = false;
 static uint32_t lastLdr = 0, lastTouchEvt = 0;
 static bool touchWasDown = false;
+static uint32_t touchUpMs = 0;
 static TouchRaw lastRaw;
 
 void protoEvt(JsonDocument& doc) {
@@ -279,9 +280,10 @@ void protoLoop() {
   if (touchOn && ms - lastTouchEvt > 30) {
     lastTouchEvt = ms;
     TouchRaw t = touchReadRaw();
-    if (t.down) { lastRaw = t; touchWasDown = true; }
-    else if (touchWasDown) {
-      // un evento per tocco, al rilascio, con l'ultima posizione stabile
+    if (t.down) { lastRaw = t; touchWasDown = true; touchUpMs = ms; }
+    else if (touchWasDown && ms - touchUpMs >= 120) {
+      // un evento per tocco, dopo 120 ms di rilascio continuo (il resistivo rimbalza al rilascio),
+      // con l'ultima posizione stabile
       touchWasDown = false;
       JsonDocument d; d["evt"] = "touch"; d["x"] = lastRaw.x; d["y"] = lastRaw.y; d["z"] = lastRaw.z;
       int16_t sx, sy;

@@ -5,7 +5,7 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 
 *The name is a tribute to the song "Sensorium" by Epica.*
 
-> Status: **v0.4.2**. Tested to compile with arduino-esp32 3.3.13. Hardware testing in progress.
+> Status: **v0.4.3**. Tested to compile with arduino-esp32 3.3.13. Hardware testing in progress.
 
 ## What it does
 

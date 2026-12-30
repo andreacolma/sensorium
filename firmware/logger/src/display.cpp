@@ -225,16 +225,23 @@ void displaySplash() {
 }
 
 // ---------------------------------------------------------------- calibrazione touch sul dispositivo
+// un tocco resistivo "rimbalza" al rilascio (sale e scende piu' volte in pochi ms): il tocco vale solo
+// dopo 120 ms di rilascio continuo, e prima di aspettarne uno nuovo serve un rilascio stabile
 static bool waitTap(TouchRaw& out, uint32_t timeoutMs) {
-  uint32_t t0 = millis();
-  while (touchReadRaw().down) { feedLoopWDT(); delay(10); if (millis() - t0 > timeoutMs) return false; }   // rilascia
+  uint32_t t0 = millis(), upSince = millis();
+  while (millis() - upSince < 200) {                       // rilascio stabile del tocco precedente
+    feedLoopWDT();
+    if (touchReadRaw().down) upSince = millis();
+    if (millis() - t0 > timeoutMs) return false;
+    delay(10);
+  }
   bool down = false; TouchRaw last = {};
   while (millis() - t0 < timeoutMs) {
     feedLoopWDT();
     TouchRaw t = touchReadRaw();
-    if (t.down) { last = t; down = true; }
-    else if (down) { out = last; return true; }
-    delay(20);
+    if (t.down) { last = t; down = true; upSince = millis(); }
+    else if (down && millis() - upSince >= 120) { out = last; return true; }
+    delay(15);
   }
   return false;
 }
@@ -249,7 +256,7 @@ bool touchCalibrateOnDevice() {
     if (!waitTap(raw[i], 30000)) { testMode = false; uiBegin(); return false; }
     // un tocco vicino a uno precedente non e' sul bersaglio: si ripete lo stesso punto
     bool near = false;
-    for (int k = 0; k < i; k++) if (hypotf((float)raw[i].x - raw[k].x, (float)raw[i].y - raw[k].y) < 600) near = true;
+    for (int k = 0; k < i; k++) if (hypotf((float)raw[i].x - raw[k].x, (float)raw[i].y - raw[k].y) < 400) near = true;
     if (near) i--;
   }
   // stessi controlli e calcoli della pagina dell'installer: i quattro punti devono formare un rettangolo,
@@ -263,7 +270,7 @@ bool touchCalibrateOnDevice() {
     abs(mainC(0, 1)) > 3 * abs(crossC(0, 1)) && abs(mainC(3, 2)) > 3 * abs(crossC(3, 2)) &&
     abs(crossC(0, 3)) > 3 * abs(mainC(0, 3)) && abs(crossC(1, 2)) > 3 * abs(mainC(1, 2)) &&
     (mainC(0, 1) > 0) == (mainC(3, 2) > 0) && (crossC(0, 3) > 0) == (crossC(1, 2) > 0) &&
-    abs(mainC(0, 1)) > 1000 && abs(crossC(0, 3)) > 1000;
+    abs(mainC(0, 1)) > 800 && abs(crossC(0, 3)) > 800;
   if (!okRect) { testMode = false; uiBegin(); return false; }
   auto lin = [](float rA, float rB, float sA, float sB, int size, int16_t& o0, int16_t& o1) {
     float b = (rB - rA) / (sB - sA), a = rA - b * sA; o0 = lroundf(a); o1 = lroundf(a + b * (size - 1));
@@ -352,7 +359,7 @@ static void drawTile(int idx, int x, int y, int w, int h) {
   SensorState ss = sensors[c.sensor].state;
   if (!c.valid && ss != SS_OK) {
     lcd.setTextColor(ss == SS_MISSING ? TFT_RED : TFT_YELLOW, C_SURF);
-    lcd.drawString(T(ss == SS_MISSING ? "sensor_missing" : "sensor_error"), x + 12 + vw, y + h - 12);
+    lcd.drawString(T(ss == SS_MISSING ? "sensor_missing" : ss == SS_WAIT ? "sensor_wait" : "sensor_error"), x + 12 + vw, y + h - 12);
   } else {
     lcd.setTextColor(C_MUTED, C_SURF);
     lcd.drawString(c.unit, x + 12 + vw, y + h - 12);

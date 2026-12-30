@@ -12,9 +12,8 @@ detection, flash log duration estimate, help for cables and the CH340 driver.
 Still open: photos of the boards in the installer, status colours chosen
 among the working LED colours (the firmware has no LED status yet).
 
-- Multiple WiFi networks (multi-SSID): a short list of saved networks (e.g. home,
-  lab, phone hotspot), the device joins the strongest one available and falls
-  back to the next; set from the installer and the web page
+- Multi-SSID from the installer too (v0.4.3 has it in the web page: up to 3 extra
+  networks, strongest one joined, rescan after 20 s offline)
 - WebSocket live stream (in addition to REST)
 - MQTT + Home Assistant discovery
 - Signed OTA (manual upload from the web page exists since v0.3.2, unsigned), online update, daily update check with privacy-friendly install counting (no IDs)

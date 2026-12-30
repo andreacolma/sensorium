@@ -1,4 +1,5 @@
 #pragma once
+#define WIFI_EXTRA 3
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include "theme.h"
@@ -24,6 +25,9 @@ struct Config {
   char lang[8] = "en";
   // rete
   char ssid[33] = "", pass[65] = "";
+  // reti Wi-Fi aggiuntive: si sceglie la piu' forte tra principale e queste (l'IP statico vale solo per la principale)
+  struct { char ssid[33]; char pass[65]; } wnet[WIFI_EXTRA] = {};
+  uint8_t nWnet = 0;
   bool ap_only = false;
   bool st_ip = false;
   char ip[16] = "", gw[16] = "", mask[16] = "", dns[16] = "";

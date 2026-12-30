@@ -17,7 +17,8 @@ static double energyWh[MAX_SENSORS];
 uint32_t sensorsLastGoodMs = 0;
 static uint32_t lastPowerCycleMs = 0;
 
-const char* sensorStateName(SensorState s) { return s == SS_OK ? "ok" : s == SS_ERROR ? "error" : "missing"; }
+const char* sensorStateName(SensorState s) { return s == SS_OK ? "ok" : s == SS_ERROR ? "error" : s == SS_WAIT ? "wait" : "missing"; }
+uint8_t nSensorsI2c = 0;
 static uint32_t lastSampleMs = 0;
 
 float dewPoint(float t, float rh) {
@@ -95,6 +96,7 @@ void sensorsBuild() {
     if (di->kind == K_POWER) { addChannel(nSensorsRt, CALC_P); addChannel(nSensorsRt, CALC_E); }
     nSensorsRt++;
   }
+  nSensorsI2c = nSensorsRt;
 #if SENSORIUM_SEMS
   // fonte di rete GoodWe SEMS+: un "sensore" per impianto, addr = indice dell'impianto
   for (int p = 0; cfg.sems.on && p < cfg.sems.nPlants && nSensorsRt < MAX_SENSORS; p++) {
@@ -103,7 +105,7 @@ void sensorsBuild() {
     s.drv = SEMS_INFO.create(p);
     s.ok = s.drv->begin();
     s.failStreak = 0; s.errors = 0; s.reads = 0; s.recoveries = 0; s.lastOkMs = millis();
-    s.state = SS_ERROR;                          // finche' non arriva il primo dato
+    s.state = SS_WAIT;                           // finche' non arriva il primo dato
     s.firstCh = nChannels; s.nCh = 0;
     energyWh[nSensorsRt] = 0;
     for (uint8_t k = 0; k < s.drv->nChannels(); k++) addChannel(nSensorsRt, s.drv->channel(k));
@@ -135,8 +137,9 @@ void sensorsSample() {
     se.reads++;
     bool ok = se.drv->read(raw);
     if (!ok && se.info->kind == K_NET) {
-      // fonte di rete: nessun recupero del bus, il task di rete gestisce i tentativi
-      se.errors++; se.ok = false; se.state = SS_ERROR;
+      // fonte di rete: nessun recupero del bus, il task di rete gestisce i tentativi.
+      // Senza dati ancora arrivati e' "in attesa", non un errore (il motivo e' nello stato della fonte)
+      se.ok = false; se.state = SS_WAIT;
     } else if (!ok) {
       se.errors++;
       se.failStreak++;
@@ -154,7 +157,8 @@ void sensorsSample() {
       }
       se.ok = false;
     } else {
-      se.ok = true; se.failStreak = 0; se.state = SS_OK; se.lastOkMs = millis(); sensorsLastGoodMs = millis();
+      se.ok = true; se.failStreak = 0; se.state = SS_OK; se.lastOkMs = millis();
+      if (se.info->kind != K_NET) sensorsLastGoodMs = millis();
     }
 
     uint8_t nd = se.drv->nChannels();
@@ -207,6 +211,11 @@ void sensorsToJson(JsonArray arr, bool withValues) {
     o["errors"] = sensors[s].errors;
     o["reads"] = sensors[s].reads;
     o["recoveries"] = sensors[s].recoveries;
+    if (sensors[s].info->kind == K_NET) {
+      o["net"] = true;
+      char st[96]; semsPlantStatus(sensors[s].addr, st, sizeof(st));
+      if (st[0]) o["detail"] = st;
+    }
     if (withValues) {
       JsonArray ch = o["ch"].to<JsonArray>();
       for (int k = 0; k < sensors[s].nCh; k++) ch.add(channels[sensors[s].firstCh + k].id);

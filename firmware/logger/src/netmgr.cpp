@@ -11,14 +11,16 @@ static DNSServer dns;
 static bool apMode = false, mdnsUp = false, ntpSynced = false;
 static char apName[33], hostName[33];
 static char timeSrc[10] = "";
-static uint32_t lastTry = 0, staSince = 0;
+static uint32_t lastTry = 0, staSince = 0, lostSince = 0, lastScan = 0;
+static int curNet = -1;            // 0 = rete principale, 1.. = reti aggiuntive
+static bool scanning = false;
 
 static void onSync(struct timeval*) { ntpSynced = true; strcpy(timeSrc, "ntp"); }
 
 bool netConnected() { return WiFi.status() == WL_CONNECTED; }
 bool netIsAP() { return apMode; }
 String netIp() { return netConnected() ? WiFi.localIP().toString() : (apMode ? WiFi.softAPIP().toString() : String("")); }
-const char* netSsid() { return cfg.ssid; }
+const char* netSsid() { return curNet > 0 ? cfg.wnet[curNet - 1].ssid : cfg.ssid; }
 const char* netApName() { return apName; }
 const char* netHostname() { return hostName; }
 int netRssi() { return netConnected() ? WiFi.RSSI() : 0; }
@@ -52,12 +54,40 @@ static void stopAP() {
 }
 
 static void applyStaticIp() {
-  if (!cfg.st_ip) return;
+  if (!cfg.st_ip || curNet > 0) {      // reti aggiuntive: sempre DHCP
+    if (curNet > 0) WiFi.config(IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0));
+    return;
+  }
   IPAddress ip, gw, mask, d;
   if (ip.fromString(cfg.ip) && gw.fromString(cfg.gw) && mask.fromString(cfg.mask)) {
     if (!d.fromString(cfg.dns)) d = gw;
     WiFi.config(ip, gw, mask, d);
   }
+}
+
+// --- piu' reti: si sceglie la piu' forte tra quelle note visibili
+static const char* netSsidOf(int i) { return i == 0 ? cfg.ssid : cfg.wnet[i - 1].ssid; }
+static const char* netPassOf(int i) { return i == 0 ? cfg.pass : cfg.wnet[i - 1].pass; }
+static int knownNets() { return 1 + cfg.nWnet; }
+
+static int bestOfScan(int n) {
+  int best = -1, bestRssi = -1000;
+  for (int k = 0; k < n; k++) {
+    String s = WiFi.SSID(k);
+    for (int i = 0; i < knownNets(); i++)
+      if (netSsidOf(i)[0] && s == netSsidOf(i) && WiFi.RSSI(k) > bestRssi) { best = i; bestRssi = WiFi.RSSI(k); }
+  }
+  WiFi.scanDelete();
+  return best;
+}
+
+static void joinNet(int i) {
+  curNet = i;
+  WiFi.disconnect();
+  applyStaticIp();
+  WiFi.begin(netSsidOf(i), netPassOf(i));
+  staSince = millis();
+  Serial.printf("[net] connessione a %s\n", netSsidOf(i));
 }
 
 void netBegin() {
@@ -75,10 +105,10 @@ void netBegin() {
   sntp_set_time_sync_notification_cb(onSync);
   if (cfg.ssid[0] && !cfg.ap_only) {
     WiFi.mode(WIFI_STA);
-    applyStaticIp();
     WiFi.setAutoReconnect(true);
-    WiFi.begin(cfg.ssid, cfg.pass);
-    staSince = millis();
+    int best = 0;
+    if (cfg.nWnet) { int b = bestOfScan(WiFi.scanNetworks(false, false)); if (b >= 0) best = b; }   // scansione all'avvio (~2 s)
+    joinNet(best);
   } else {
     startAP();
   }
@@ -111,11 +141,24 @@ void netLoop() {
       MDNS.addServiceTxt(PRODUCT_SLUG, "tcp", "id", (const char*)deviceId);
       mdnsUp = true;
     }
-    Serial.printf("[net] connesso a %s, IP %s\n", cfg.ssid, WiFi.localIP().toString().c_str());
+    Serial.printf("[net] connesso a %s, IP %s\n", netSsid(), WiFi.localIP().toString().c_str());
     // se il WiFi funziona e il setup e' completato, l'AP di emergenza non serve piu'
     if (apMode && cfg.setup_done) stopAP();
   }
   if (!c && mdnsUp) { MDNS.end(); mdnsUp = false; }
+  // piu' reti: dopo 20 s senza connessione si cerca (senza bloccare) la rete nota piu' forte
+  if (c) lostSince = 0;
+  else if (!lostSince) lostSince = millis();
+  if (cfg.nWnet && cfg.ssid[0] && !cfg.ap_only && !c) {
+    if (!scanning && millis() - lostSince > 20000 && millis() - lastScan > 30000) {
+      lastScan = millis();
+      if (WiFi.scanNetworks(true, false) == WIFI_SCAN_RUNNING) scanning = true;
+    } else if (scanning) {
+      int n = WiFi.scanComplete();
+      if (n >= 0) { scanning = false; int b = bestOfScan(n); if (b >= 0) joinNet(b); }
+      else if (n == WIFI_SCAN_FAILED) scanning = false;
+    }
+  }
   // stazione configurata ma non connessa da 60 s: accende l'AP di emergenza (resta anche la stazione)
   if (!c && !apMode && cfg.ssid[0] && !cfg.ap_only && millis() - staSince > 60000 && millis() - lastTry > 60000) {
     lastTry = millis();

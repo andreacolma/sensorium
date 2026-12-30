@@ -17,9 +17,9 @@ static SemaphoreHandle_t mtx = nullptr;
 static TaskHandle_t task = nullptr;
 static float vals[SEMS_MAX_PLANTS][SEMS_NCH];
 static uint32_t flowMs[SEMS_MAX_PLANTS], statsMs[SEMS_MAX_PLANTS];
-static char status[SEMS_MAX_PLANTS][64];
+static char status[SEMS_MAX_PLANTS][96];
 static char refreshTime[SEMS_MAX_PLANTS][24];
-static char accStatus[64] = "off";            // stato dell'account (login)
+static char accStatus[96] = "off";            // stato dell'account (login)
 static uint32_t logins = 0, requests = 0, failures = 0;
 
 // sessione (solo nel task)
@@ -120,17 +120,29 @@ static bool rateLimited(int http, JsonDocument& d) {
   return http == 429 || !strcmp(c, "GY0429");
 }
 
-static bool login() {
-  if (!cfg.sems.account[0] || !cfg.sems.pwd[0]) { setStatus("account or password missing"); return false; }
+// descrive una risposta rifiutata: codice HTTP, codice e messaggio del portale (qualunque sia il campo)
+static void describeReply(char* out, size_t n, const char* what, int http, JsonDocument& d) {
+  String c = d["code"].is<const char*>() ? String((const char*)d["code"]) : (d["code"].isNull() ? String("") : String(d["code"].as<long>()));
+  const char* m = d["msg"] | (d["message"] | (d["desc"] | (d["error"] | "")));
+  if (http < 0) snprintf(out, n, "%s: network error (%d)", what, http);
+  else snprintf(out, n, "%s: HTTP %d%s%s%s%s", what, http, c.length() ? ", code " : "", c.c_str(), m[0] ? ", " : "", m);
+}
+
+static String loginBody(const char* account, const char* pwd) {
   JsonDocument body;
-  body["account"] = cfg.sems.account; body["pwd"] = cfg.sems.pwd;
+  body["account"] = account; body["pwd"] = pwd;
   body["agreement"] = 1; body["isChinese"] = false; body["isLocal"] = false;
   String b; serializeJson(body, b);
+  return b;
+}
+
+static bool login() {
+  if (!cfg.sems.account[0] || !cfg.sems.pwd[0]) { setStatus("account or password missing"); return false; }
   JsonDocument d;
-  int code = request("POST", SEMS_LOGIN, b, true, d);
+  int code = request("POST", SEMS_LOGIN, loginBody(cfg.sems.account, cfg.sems.pwd), true, d);
   logins++;
   if (code != 200 || !codeOk(d["code"]) || d["data"].isNull()) {
-    char m[64]; snprintf(m, sizeof(m), "login failed (%d %s)", code, (const char*)(d["msg"] | ""));
+    char m[96]; describeReply(m, sizeof(m), "login refused", code, d);
     setStatus(m);
     return false;
   }
@@ -153,7 +165,7 @@ static CallRes call(const char* method, const String& path, const String& body, 
     if (rateLimited(code, d)) { setStatus("too many requests, slowing down"); return CALL_RATE; }
     if (sessionExpired(code, d) && attempt == 0) { tokenObj = ""; if (!login()) return CALL_FAIL; continue; }
     if (code == 200 && codeOk(d["code"])) return CALL_OK;
-    char m[64]; snprintf(m, sizeof(m), "request failed (%d %s)", code, (const char*)(d["code"] | ""));
+    char m[96]; describeReply(m, sizeof(m), "request failed", code, d);
     setStatus(m);
     return CALL_FAIL;
   }
@@ -292,11 +304,36 @@ void semsToJson(JsonObject o) {
   o["logins"] = logins; o["requests"] = requests; o["failures"] = failures;
 }
 
+// prova di login dalla pagina web: non tocca la sessione del task (che, se sostituita, rifa' il login da solo)
+bool semsTestLogin(const char* account, const char* password, char* out, size_t n) {
+  char pwd[48];
+  if (password && password[0]) semsPasswordToPwd(password, pwd, sizeof(pwd));
+  else strlcpy(pwd, cfg.sems.pwd, sizeof(pwd));
+  const char* acc = (account && account[0]) ? account : cfg.sems.account;
+  if (!acc[0] || !pwd[0]) { strlcpy(out, "account or password missing", n); return false; }
+  if (time(nullptr) < 1700000000) { strlcpy(out, "the clock is not set yet (NTP)", n); return false; }
+  JsonDocument d;
+  int code = request("POST", SEMS_LOGIN, loginBody(acc, pwd), true, d);
+  if (code == 200 && codeOk(d["code"]) && !d["data"].isNull()) { strlcpy(out, "login OK", n); return true; }
+  describeReply(out, n, "login refused", code, d);
+  return false;
+}
+
+void semsPlantStatus(uint8_t p, char* out, size_t n) {
+  out[0] = 0;
+  if (!mtx || p >= SEMS_MAX_PLANTS) return;
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  strlcpy(out, status[p][0] ? status[p] : accStatus, n);
+  xSemaphoreGive(mtx);
+}
+
 #else   // ---------------------------------------------------- variante senza fonti di rete
 
 void semsBegin() {}
 bool semsGet(uint8_t, float*, uint32_t&, uint32_t&) { return false; }
 void semsToJson(JsonObject o) { o["available"] = false; }
 void semsPasswordToPwd(const char*, char* out, size_t outLen) { if (outLen) out[0] = 0; }
+bool semsTestLogin(const char*, const char*, char* out, size_t n) { strlcpy(out, "not available in this firmware", n); return false; }
+void semsPlantStatus(uint8_t, char* out, size_t n) { if (n) out[0] = 0; }
 
 #endif
