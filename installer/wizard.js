@@ -25,7 +25,7 @@ const U = {
     o_ok: 'This is the right way up', theme_q: 'Colour theme',
     bl_q: 'Did the screen dim and come back?', t_hint: 'Touch the target on the board screen with a fingertip or a stylus.', t_waiting: 'Waiting for touch',
     t_test: 'Now touch anywhere on the board: the dot here must follow your finger.', t_ok: 'Works', t_redo: 'Not precise, calibrate again',
-    t_restart: 'Start over', t_far: 'That touch was too close to a previous one. Touch exactly the target shown on the board.',
+    t_restart: 'Start over', t_raw: 'Raw touch readings', t_far: 'That touch was too close to a previous one. Touch exactly the target shown on the board.',
     t_bad: 'The four touches do not form a rectangle: probably one was not on the target. Let\'s start over.',
     led_q: 'Did the LED on the back show red, green and blue, in this order?', ldr_hint: 'Cover the small light sensor next to the display with a finger.',
     led_one: 'The LED on the back of the board should now be lit in this colour:', led_see: 'I see it', led_nosee: 'I don\'t see it', led_blink: 'Blink it',
@@ -75,7 +75,7 @@ const U = {
     o_ok: 'Il verso è giusto', theme_q: 'Tema colori',
     bl_q: 'Lo schermo si è abbassato e poi riacceso?', t_hint: 'Tocca il bersaglio sullo schermo della scheda con un dito o un pennino.', t_waiting: 'In attesa del tocco',
     t_test: 'Ora tocca un punto qualsiasi della scheda: il puntino qui deve seguire il dito.', t_ok: 'Funziona', t_redo: 'Non è preciso, ricalibra',
-    t_restart: 'Ricomincia', t_far: 'Il tocco era troppo vicino a uno precedente. Tocca esattamente il bersaglio mostrato sulla scheda.',
+    t_restart: 'Ricomincia', t_raw: 'Letture grezze del touch', t_far: 'Il tocco era troppo vicino a uno precedente. Tocca esattamente il bersaglio mostrato sulla scheda.',
     t_bad: 'I quattro tocchi non formano un rettangolo: probabilmente uno non era sul bersaglio. Ricominciamo.',
     led_q: 'Il LED sul retro si è acceso rosso, verde e blu, in quest\'ordine?', ldr_hint: 'Copri con un dito il piccolo sensore di luce accanto al display.',
     led_one: 'Il LED sul retro della scheda ora dovrebbe essere acceso di questo colore:', led_see: 'Lo vedo', led_nosee: 'Non lo vedo', led_blink: 'Fallo lampeggiare',
@@ -455,9 +455,10 @@ async function stTouch() {
   // una calibrazione rimasta in memoria non deve influire: si riparte da zero
   await cmd({ cmd: 'config_set', cfg: { touch: { ok: false } } });
   await cmd({ cmd: 'touch', on: true });
-  let warn = '', lastTapMs = 0;
+  let warn = '', lastTapMs = 0, lastBad = null;
   for (let i = 0; i < targets.length; i++) {
-    card('st_touch', `<p>${esc(u('t_hint'))}</p><p class="big">${i + 1} / 4</p>${warn ? `<p class="bad">${esc(warn)}</p>` : ''}<p class="mut">${esc(u('t_waiting'))}…</p>`,
+    const diag = raw.length || lastBad ? `<p class="mut" style="font-size:.85em">${esc(u('t_raw'))}: ${raw.map((p, k) => `${k + 1}: ${p.x},${p.y}`).join(' · ')}${lastBad ? ` · ✗ ${lastBad.x},${lastBad.y}` : ''}</p>` : '';
+    card('st_touch', `<p>${esc(u('t_hint'))}</p><p class="big">${i + 1} / 4</p>${warn ? `<p class="bad">${esc(warn)}</p>` : ''}<p class="mut">${esc(u('t_waiting'))}…</p>${diag}`,
       btn('trs', 't_restart', true) + skipBtn());
     warn = '';
     let restart = false;
@@ -474,8 +475,8 @@ async function stTouch() {
       break;
     }
     // ogni bersaglio e' lontano dagli altri: un tocco vicino a uno precedente e' sicuramente sbagliato
-    if (raw.some(p => Math.hypot(p.x - t.x, p.y - t.y) < 400)) { warn = u('t_far'); lastTapMs = Date.now(); i--; continue; }
-    raw.push(t); lastTapMs = Date.now();
+    if (raw.some(p => Math.hypot(p.x - t.x, p.y - t.y) < 400)) { warn = u('t_far'); lastBad = t; lastTapMs = Date.now(); i--; continue; }
+    raw.push(t); lastBad = null; lastTapMs = Date.now();
   }
   // i quattro punti devono formare un rettangolo: lati 0-1 e 3-2 lungo un asse, 0-3 e 1-2 lungo l'altro, con lo stesso verso
   const d = (a, b) => ({ x: raw[b].x - raw[a].x, y: raw[b].y - raw[a].y });
