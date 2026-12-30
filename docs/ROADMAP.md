@@ -43,7 +43,9 @@ among the working LED colours (the firmware has no LED status yet).
   password" checkbox, off by default; ticking it asks for confirmation with the
   risks in short (anyone who sees or photographs the sheet can join the network
   and the other devices on it; the sheet travels with the device). Sensorium logo
-  at the top, drawn with the palette chosen for this device (as on its display).
+  at the top in a fixed dark colour that prints well in black and white. A logo
+  uploaded by the user to the device (PNG/SVG) stays on the device only: the
+  summary sheet always carries the Sensorium logo.
   Keeps the JSON report for support
 - Display flicker (seen on v0.4.6): the header is cleared and redrawn every second and
   value tiles are cleared before each update. Redraw the header only when the minute,
