@@ -54,6 +54,28 @@ Work needed:
   (time source), battery voltage;
 - microSD logging (already in the roadmap) makes sense here first.
 
+## Classic ESP32 look-alikes: LCDWiki E32R28T (orange, USB-C)
+
+Found in the first real-user test. Sold as a "CYD", silkscreen
+"2.8" LCD Display ESP32-32E 240x320 Resistance Touch", ESP32-WROOM-32E N4.
+Same display SPI and touch pins as the CYD (so display and touch work with
+the CYD profile), but:
+
+- RGB LED: red on **IO22** (not IO4), green IO16, blue IO17, common anode.
+  The CYD profile uses IO22 for I2C, so on this board the red LED is wired
+  to the I2C bus and the "red" test drives a pin that does nothing.
+- No LDR. IO34 is the battery voltage divider (check on the schematic).
+- No I2C connector: connectors are SPI (IO27 CS, IO18 SCK, IO19 MISO,
+  IO23 MOSI, shared with the microSD), a 3-pin port with IO35 (input only),
+  UART, speaker, battery.
+- Two display versions exist: E32R28T (ILI9341) and E32R28T-1 (ST7789P3).
+  The installer's display step must handle both.
+
+Needs its own profile. I2C must move to the SPI connector (e.g. SDA IO27,
+SCL IO22 is not on a connector, so SCL on IO18/IO23: microSD unusable) —
+to decide. The installer should ask which board it is, with photos of the
+back (yellow CYD micro-USB, CYD with two USB ports, orange E32R28T).
+
 ## Order of work
 
 1. Infrastructure: chip families, S3 partition table, board profiles, board
