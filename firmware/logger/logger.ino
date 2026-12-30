@@ -96,10 +96,21 @@ void loop() {
   wdLoop();
   otaLoop();
 
-  // calibrazione del touch: richiesta dalla pagina web, oppure tenendo premuto BOOT per 3 s
+  // tasto BOOT: 1,5-5 s e rilascio = schermata di accesso con i QR (con la schermata aperta, ogni pressione
+  // passa al QR successivo); tenuto 6 s = calibrazione del touch (anche dalla pagina web)
   static uint32_t bootDown = 0;
-  if (digitalRead(board->boot_btn) == LOW) { if (!bootDown) bootDown = ms; if (ms - bootDown > 3000) { bootDown = 0; requestTouchCal = true; } }
-  else bootDown = 0;
+  static bool bootLong = false;
+  if (digitalRead(board->boot_btn) == LOW) {
+    if (!bootDown) bootDown = ms;
+    if (!bootLong && ms - bootDown > 6000) { bootLong = true; requestTouchCal = true; }
+  } else {
+    if (bootDown && !bootLong) {
+      uint32_t held = ms - bootDown;
+      if (held >= 1500 && held <= 5000) uiBootPress(true);
+      else if (held > 40 && held < 1500) uiBootPress(false);
+    }
+    bootDown = 0; bootLong = false;
+  }
   if (requestTouchCal) { requestTouchCal = false; touchCalibrateOnDevice(); }
   delay(2);
 }

@@ -27,7 +27,14 @@
   "wizard": "Configurazione guidata",
   "sensor_missing": "assente",
   "sensor_error": "errore",
-  "sensor_wait": "in attesa"
+  "sensor_wait": "in attesa",
+  "acc_wifi": "1/2  Collegati alla rete della scheda",
+  "acc_page": "2/2  Apri la pagina della scheda",
+  "acc_admin": "Utente",
+  "acc_url": "Indirizzo",
+  "acc_closed": "Serve la password di amministrazione (uso sul campo)",
+  "acc_hint": "BOOT: QR successivo   tocco: chiudi",
+  "admin_pass": "Password di amministrazione (pagina web)"
  },
  "web": {
   "nav_dash": "Valori",
@@ -183,6 +190,12 @@
   "wifi_more": "Altre reti Wi-Fi (si collega alla più forte disponibile)",
   "wifi_add": "Aggiungi rete",
   "wifi_more_note": "L'IP statico vale solo per la rete principale; le altre usano DHCP.",
-  "clock_off": "scarto orologio"
+  "clock_off": "scarto orologio",
+  "acc_h": "Accesso dal tasto BOOT",
+  "acc_note": "Tieni premuto BOOT per 2 s: il display mostra un QR per collegarsi alla rete della scheda e uno con l'indirizzo della pagina.",
+  "acc_field": "Campo (chiuso)",
+  "acc_field_note": "I QR danno solo la rete della scheda e l'indirizzo; la password di amministrazione viene chiesta come al solito. Più sicuro dove altre persone possono raggiungere la scheda. Una password dimenticata si reimposta solo via USB con l'installer.",
+  "acc_lab": "Laboratorio (aperto)",
+  "acc_lab_note": "Sul display compare anche la password di amministrazione. Chi ha la scheda in mano ottiene l'accesso completo in pochi secondi: comodo in casa o in laboratorio; rischioso dove altri possono premere BOOT (potrebbero cambiare le impostazioni ed esportare le password salvate)."
  }
 }

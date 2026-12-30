@@ -12,47 +12,17 @@ detection, flash log duration estimate, help for cables and the CH340 driver.
 Still open: photos of the boards in the installer (for now the board step identifies them by the code and silkscreen printed on the back; photos only of boards we own), status colours chosen
 among the working LED colours (the firmware has no LED status yet).
 
-- BOOT held 2 s: show on the display how to reach the device in AP mode (starting the
-  AP if it is not running): a standard WiFi QR (WIFI:T:WPA;S:...;P:...;;) that phones
-  join directly, then a second QR with the page address and the admin login. One QR
-  cannot both join a network and open a page. Physical access shows the admin
-  password. The screen closes by itself after 60 s or on a touch.
-  Option "show the admin password in the BOOT QR" (on/off) in the web settings AND as a
-  step of the installer wizard, with both sides explained:
-  - on: anyone with the board in hand gets full access in seconds, handy for
-    yourself, family, a lab or the field; risk: in a shared or public place
-    whoever can press BOOT can change settings, read data and the stored passwords
-  - off: the QR only gives the network and the address, the password is asked as
-    usual; safer where others can reach the board; if you forget the password it
-    can only be reset over USB (installer), nothing on the device itself
-  Decided: default OFF (field use assumed); ON can be chosen for lab/home use. The
-  wizard presents it as "field (closed)" vs "lab (open)".
-  Closed means closed: no password recovery from the device (no BOOT long press),
-  otherwise "closed" would mean nothing. A forgotten password is reset only over the
-  USB serial link from the installer ("Reset admin password", configuration kept):
-  whoever has USB access can reflash the board anyway, so this adds no new risk.
-  The wizard says this clearly when "closed" is chosen.
-- Setup summary PDF at the end of the installer, to keep with the device: name,
-  board, firmware version and variant, date, network (SSID, IP, .local name),
-  admin user and password, AP name and password, QR codes (AP WiFi, page address,
-  plus admin login when the BOOT QR is "open"), hardware check results, sensors
-  found, field/lab choice. Built in the browser, nothing is uploaded. Simplest
-  route: a print-styled page and the browser's "Save as PDF" (no library); jsPDF
-  only if a direct download is needed. Big notice "contains passwords: keep it
-  safe". The home WiFi password is not printed by default: a "Print the WiFi
-  password" checkbox, off by default; ticking it asks for confirmation with the
-  risks in short (anyone who sees or photographs the sheet can join the network
-  and the other devices on it; the sheet travels with the device). Sensorium logo
-  at the top in a fixed dark colour that prints well in black and white. A logo
-  uploaded by the user to the device (PNG/SVG) stays on the device only: the
-  summary sheet always carries the Sensorium logo.
-  Keeps the JSON report for support
-- Display flicker (seen on v0.4.6): the header is cleared and redrawn every second and
-  value tiles are cleared before each update. Redraw the header only when the minute,
-  WiFi state or page changes; redraw only tiles whose text changed, drawing them in an
-  off-screen sprite (~30 KB, freed after) and pushing it in one go
-- Multi-SSID from the installer too (v0.4.3 has it in the web page: up to 3 extra
-  networks, strongest one joined, rescan after 20 s offline)
+Done in v0.5.0: BOOT access screen (1.5-5 s: QR of the device network, then of the
+page address; admin password shown only in "lab (open)" mode, "field (closed)" is
+the default), choice in the web settings and in the installer, separate AP
+password (network only) from the admin password, admin password reset over USB from
+the installer start page (configuration kept), printable summary (A4, black logo,
+QR codes, warning, optional WiFi password with confirmation), extra WiFi networks
+in the installer, display flicker fix (changed parts drawn off-screen and pushed in
+one go). BOOT held 6 s still starts the touch calibration on the device.
+Note for upgrades: the device network (AP) now has its own password, shown on the
+setup screen, with BOOT and in the summary.
+
 - WebSocket live stream (in addition to REST)
 - MQTT + Home Assistant discovery
 - Signed OTA (manual upload from the web page exists since v0.3.2, unsigned), online update, daily update check with privacy-friendly install counting (no IDs)

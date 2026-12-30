@@ -10,6 +10,7 @@ uint32_t displayRawId();
 int16_t lcdWidth();
 int16_t lcdHeight();
 void displaySetBrightness(uint8_t b);
+void uiBootPress(bool longPress);    // tasto BOOT: lunga = schermata di accesso (QR), breve = pagina successiva della schermata
 
 // modalita' di test pilotate dal collaudo guidato
 enum TestPattern : uint8_t { TP_NONE, TP_BARS, TP_CORNERS, TP_TARGET, TP_WHITE, TP_BLACK };

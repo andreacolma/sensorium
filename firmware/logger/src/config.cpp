@@ -10,6 +10,7 @@
 
 Config cfg;
 char adminPass[16] = "";
+char apPass[16] = "";
 char deviceId[8] = "";
 
 static const char* CFG_FILE = "/config.json";
@@ -17,20 +18,33 @@ static const char* CFG_FILE = "/config.json";
 static void cpy(char* dst, size_t n, const char* src) { strlcpy(dst, src ? src : "", n); }
 #define CPYF(field, val) cpy(field, sizeof(field), val)
 
+static String randomPass() {
+  // niente caratteri ambigui (0/O, 1/l/I)
+  const char* al = "abcdefghjkmnpqrstuvwxyzACDEFGHJKLMNPQRSTUVWXYZ23456789";
+  char b[11];
+  for (int i = 0; i < 10; i++) b[i] = al[esp_random() % strlen(al)];
+  b[10] = 0;
+  return String(b);
+}
+
+// due password separate: amministrazione e rete propria (AP). Il QR del tasto BOOT da' sempre la rete,
+// e la password di amministrazione solo se l'utente sceglie l'accesso "laboratorio".
 static void genPassword() {
   Preferences p;
   p.begin("sys", false);
   String s = p.getString("pw", "");
-  if (s.length() < 8) {
-    // niente caratteri ambigui (0/O, 1/l/I)
-    const char* al = "abcdefghjkmnpqrstuvwxyzACDEFGHJKLMNPQRSTUVWXYZ23456789";
-    char b[11];
-    for (int i = 0; i < 10; i++) b[i] = al[esp_random() % strlen(al)];
-    b[10] = 0;
-    s = b;
-    p.putString("pw", s);
-  }
+  if (s.length() < 8) { s = randomPass(); p.putString("pw", s); }
+  String a = p.getString("appw", "");
+  if (a.length() < 8 || a == s) { do { a = randomPass(); } while (a == s); p.putString("appw", a); }
   p.end();
+  cpy(adminPass, sizeof(adminPass), s.c_str());
+  cpy(apPass, sizeof(apPass), a.c_str());
+}
+
+void configNewAdminPassword() {
+  String s;
+  do { s = randomPass(); } while (s == apPass);
+  Preferences p; p.begin("sys", false); p.putString("pw", s); p.end();
   cpy(adminPass, sizeof(adminPass), s.c_str());
 }
 
@@ -69,6 +83,7 @@ void configToJson(JsonDocument& doc, bool secrets) {
   JsonObject hw = doc["hw"].to<JsonObject>();
   hw["board"] = cfg.board; hw["led_ok"] = cfg.led_ok; hw["ldr_ok"] = cfg.ldr_ok;
   hw["has_ldr"] = board->ldr >= 0;
+  doc["access"]["qr_open"] = cfg.qr_open;
   JsonArray lp = hw["led_pins"].to<JsonArray>(); lp.add(board->led_r); lp.add(board->led_g); lp.add(board->led_b);
   JsonObject i = doc["i2c"].to<JsonObject>();
   i["swap"] = cfg.i2c_swap; i["khz"] = cfg.i2c_khz;
@@ -138,6 +153,7 @@ bool configFromJson(JsonVariantConst j) {
       if (changed) reboot = true;
     }
   }
+  if (j["access"]["qr_open"].is<bool>()) cfg.qr_open = j["access"]["qr_open"];
   // la scheda va letta prima di tutto il resto: i pin ammessi dipendono dal profilo
   JsonVariantConst hw = j["hw"];
   if (!hw.isNull()) {

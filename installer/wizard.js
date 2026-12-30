@@ -32,6 +32,21 @@ const U = {
     led_r: 'red', led_g: 'green', led_b: 'blue', led_res: 'Colours seen:',
     ldr_none: 'There is no light sensor', ldr_flat: 'The reading does not change: this board may have no light sensor.', ldr_absent: 'This board has no light sensor: step skipped.',
     ldr_ok: 'Light sensor works.', sens_scan: 'Searching for sensors on the I2C connector…', sens_none: 'No I2C devices found. Check the sensor cable (SDA on IO{sda}, SCL on IO{scl}, 3.3V, GND), or continue without sensors.',
+    st_access: 'Access', acc_q: 'How will the device be used? Holding BOOT for 2 s shows QR codes on the display to reach it.',
+    acc_field: 'In the field (closed)', acc_field_d: 'The QR codes give only the device network and the page address; the admin password is asked as usual. Safer where other people can reach the board. If you forget the password, it can be reset only over USB with this installer.',
+    acc_lab: 'In the lab or at home (open)', acc_lab_d: 'The display also shows the admin password. Anyone holding the board gets full access in seconds: handy for you, your family or a lab; risky where others can press BOOT (they could change settings and export the stored passwords).',
+    acc_change: 'You can change this later in the device settings.',
+    wx_more: 'Other WiFi networks (optional): the device joins the strongest one available', wx_add: 'Add a network',
+    ap_net: 'Device network (AP)', admin_user: 'Admin user', admin_pass: 'Admin password',
+    sum_btn: 'Summary to print / save as PDF', sum_wifi: 'Print the WiFi password',
+    sum_wifi_confirm: 'Print the WiFi password on the summary?\n\nAnyone who sees or photographs the sheet can join your network and reach the other devices on it, and the sheet travels with the device. Keep it in a safe place.',
+    sum_title: 'Device summary', sum_warn: 'This sheet contains passwords: keep it in a safe place.',
+    sum_dev: 'Device', sum_board: 'Board', sum_fw: 'Firmware', sum_date: 'Date', sum_net: 'Network', sum_access: 'BOOT access',
+    sum_qr_ap: 'Join the device network', sum_qr_page: 'Open the device page', sum_sensors: 'Sensors found', sum_checks: 'Hardware check', sum_none: 'none',
+    sum_wifi_hidden: 'not printed', sum_popup: 'Allow pop-ups for this page to open the summary.',
+    pwr_title: 'Reset the admin password', pwr_go: 'Generate a new password', pwr_q: 'A new admin password will be generated. The old one stops working; settings and data are kept.',
+    pwr_done: 'New admin password:', pwr_ap: 'Device network (AP):', pwr_fail: 'The board did not answer. Check the cable and try again.',
+    pwr_old: 'This firmware cannot generate a new password: the current one is:',
     st_board: 'Board', b_q: 'Which board do you have? Look at the back.',
     b_cyd28: 'ESP32-2432S028R ("CYD"). Back: "ESP32-2432S028R" printed on a yellow board, connectors marked CN1 (I2C), P3, P1, SPEAK. Micro-USB (sometimes also USB-C), small light sensor next to the display.',
     b_e32r28t: 'LCDWiki E32R28T / E32R28T-1. Back: "2.8\" LCD Display ESP32-32E 240x320 Resistance Touch" printed on an orange board, connectors marked SPI, UART, BAT, SPEAKER and a 3-pin port "3.3V IO35 GND". USB-C only, no light sensor.',
@@ -48,6 +63,7 @@ const U = {
     ap_hint: 'Join this WiFi with your phone or computer, then open', pw_note: 'Device password (needed to change the settings):',
     report: 'Download the setup report', results: 'Hardware check', r_ok: 'OK', r_fail: 'problem', r_skip: 'skipped', disconnect: 'Disconnect',
     no_serial: 'Web Serial is not available. Use Chrome or Edge on a desktop computer.',
+    s3: 'Forgot the admin password?', pwr_btn: 'Reset the admin password over USB', pwr_d: 'Connect the board to this computer with the USB cable. A new admin password is generated; settings and data are kept.',
     np_q: 'The board does not appear in the list?',
     np_1: 'Use a data USB cable: many cables only charge. If the board lights up but the list stays empty, try another cable.',
     np_2: 'Windows: the board uses a CH340 USB chip. Open Settings → Windows Update → Advanced options → Optional updates → Driver updates, select the "wch.cn" CH340 driver and install it. Then unplug and plug the board.',
@@ -82,6 +98,21 @@ const U = {
     led_r: 'rosso', led_g: 'verde', led_b: 'blu', led_res: 'Colori visti:',
     ldr_none: 'Il sensore di luce non c\'è', ldr_flat: 'La lettura non cambia: questa scheda potrebbe non avere il sensore di luce.', ldr_absent: 'Questa scheda non ha il sensore di luce: passo saltato.',
     ldr_ok: 'Il sensore di luce funziona.', sens_scan: 'Ricerca dei sensori sul connettore I2C…', sens_none: 'Nessun dispositivo I2C trovato. Controlla il cavo dei sensori (SDA su IO{sda}, SCL su IO{scl}, 3,3 V, GND), oppure continua senza sensori.',
+    st_access: 'Accesso', acc_q: 'Come verrà usato il dispositivo? Tenendo premuto BOOT per 2 s, il display mostra i QR per raggiungerlo.',
+    acc_field: 'Sul campo (chiuso)', acc_field_d: 'I QR danno solo la rete della scheda e l\'indirizzo della pagina; la password di amministrazione viene chiesta come al solito. Più sicuro dove altre persone possono raggiungere la scheda. Se dimentichi la password, si reimposta solo via USB con questo installer.',
+    acc_lab: 'In laboratorio o a casa (aperto)', acc_lab_d: 'Sul display compare anche la password di amministrazione. Chi ha la scheda in mano ottiene l\'accesso completo in pochi secondi: comodo per te, la famiglia o un laboratorio; rischioso dove altri possono premere BOOT (potrebbero cambiare le impostazioni ed esportare le password salvate).',
+    acc_change: 'Puoi cambiarlo in seguito nelle impostazioni del dispositivo.',
+    wx_more: 'Altre reti Wi-Fi (facoltative): il dispositivo si collega alla più forte disponibile', wx_add: 'Aggiungi una rete',
+    ap_net: 'Rete della scheda (AP)', admin_user: 'Utente di amministrazione', admin_pass: 'Password di amministrazione',
+    sum_btn: 'Riepilogo da stampare / salvare in PDF', sum_wifi: 'Stampa la password del Wi-Fi',
+    sum_wifi_confirm: 'Stampare la password del Wi-Fi sul riepilogo?\n\nChi vede o fotografa il foglio può entrare nella tua rete e raggiungere gli altri dispositivi collegati, e il foglio viaggia insieme al dispositivo. Conservalo in un luogo sicuro.',
+    sum_title: 'Riepilogo del dispositivo', sum_warn: 'Questo foglio contiene password: conservalo in un luogo sicuro.',
+    sum_dev: 'Dispositivo', sum_board: 'Scheda', sum_fw: 'Firmware', sum_date: 'Data', sum_net: 'Rete', sum_access: 'Accesso da BOOT',
+    sum_qr_ap: 'Collegati alla rete della scheda', sum_qr_page: 'Apri la pagina della scheda', sum_sensors: 'Sensori trovati', sum_checks: 'Collaudo', sum_none: 'nessuno',
+    sum_wifi_hidden: 'non stampata', sum_popup: 'Consenti le finestre pop-up per questa pagina per aprire il riepilogo.',
+    pwr_title: 'Reimposta la password di amministrazione', pwr_go: 'Genera una nuova password', pwr_q: 'Verrà generata una nuova password di amministrazione. La vecchia smette di funzionare; impostazioni e dati restano.',
+    pwr_done: 'Nuova password di amministrazione:', pwr_ap: 'Rete della scheda (AP):', pwr_fail: 'La scheda non ha risposto. Controlla il cavo e riprova.',
+    pwr_old: 'Questo firmware non può generare una nuova password: quella attuale è:',
     st_board: 'Scheda', b_q: 'Quale scheda hai? Guarda il retro.',
     b_cyd28: 'ESP32-2432S028R ("CYD"). Retro: scritta "ESP32-2432S028R" su scheda gialla, connettori marcati CN1 (I2C), P3, P1, SPEAK. Micro-USB (a volte anche USB-C), piccolo sensore di luce accanto al display.',
     b_e32r28t: 'LCDWiki E32R28T / E32R28T-1. Retro: scritta "2.8\" LCD Display ESP32-32E 240x320 Resistance Touch" su scheda arancione, connettori marcati SPI, UART, BAT, SPEAKER e porta a 3 pin "3.3V IO35 GND". Solo USB-C, niente sensore di luce.',
@@ -98,6 +129,7 @@ const U = {
     ap_hint: 'Collegati a questo WiFi col telefono o col computer, poi apri', pw_note: 'Password del dispositivo (serve per cambiare le impostazioni):',
     report: 'Scarica il report della configurazione', results: 'Collaudo', r_ok: 'OK', r_fail: 'problema', r_skip: 'saltato', disconnect: 'Disconnetti',
     no_serial: 'Web Serial non è disponibile. Usa Chrome o Edge su un computer.',
+    s3: 'Hai dimenticato la password di amministrazione?', pwr_btn: 'Reimposta la password via USB', pwr_d: 'Collega la scheda a questo computer con il cavo USB. Viene generata una nuova password di amministrazione; impostazioni e dati restano.',
     np_q: 'La scheda non compare nell\'elenco?',
     np_1: 'Usa un cavo USB dati: molti cavi servono solo a caricare. Se la scheda si accende ma l\'elenco resta vuoto, prova un altro cavo.',
     np_2: 'Windows: la scheda usa il chip USB CH340. Apri Impostazioni → Windows Update → Opzioni avanzate → Aggiornamenti facoltativi → Aggiornamenti driver, seleziona il driver "wch.cn" CH340 e installalo. Poi scollega e ricollega la scheda.',
@@ -279,6 +311,7 @@ const STEP_DEFS = [
   { id: 'preset', title: 'st_preset' },
   { id: 'lang', title: 'st_lang' },
   { id: 'net', title: 'st_net' },
+  { id: 'access', title: 'st_access' },
   { id: 'done', title: 'st_done' }
 ];
 
@@ -310,7 +343,7 @@ function bindSkip() { on('skip', () => next('skip')); }
 function render() {
   const id = STEP_DEFS[cur].id;
   ({ connect: stConnect, board: stBoard, display: stDisplay, orient: stOrient, backlight: stBacklight, touch: stTouch, led: stLed, ldr: stLdr,
-     sensors: stSensors, preset: stPreset, lang: stLang, net: stNet, done: stDone })[id]();
+     sensors: stSensors, preset: stPreset, lang: stLang, net: stNet, access: stAccess, done: stDone })[id]();
 }
 
 // --- connessione
@@ -694,15 +727,24 @@ function stNet() {
       <div><label>${esc(u('wpass'))}</label><input id="wp" type="password" autocomplete="new-password"></div></div>
       <label><input type="checkbox" id="wst"> ${esc(u('static_ip'))}</label>
       <div class="row" id="wsi" hidden><div><label>${esc(u('ip'))}</label><input id="wi"></div><div><label>${esc(u('gw'))}</label><input id="wg"></div>
-      <div><label>${esc(u('mask'))}</label><input id="wm" value="255.255.255.0"></div><div><label>${esc(u('dns'))}</label><input id="wd"></div></div></div>
+      <div><label>${esc(u('mask'))}</label><input id="wm" value="255.255.255.0"></div><div><label>${esc(u('dns'))}</label><input id="wd"></div></div>
+      <p class="mut">${esc(u('wx_more'))}</p><div id="wx"></div><button class="btn sec" id="wxa">${esc(u('wx_add'))}</button></div>
     <p id="wr"></p>`, btn('go', 'connect') + skipBtn());
+  const addX = () => {
+    if ($('wx').children.length >= 3) return;
+    const d = document.createElement('div'); d.className = 'row wxr';
+    d.innerHTML = `<div><label>${esc(u('ssid'))}</label><input class="wxs" autocomplete="off"></div><div><label>${esc(u('wpass'))}</label><input class="wxp" type="password" autocomplete="new-password"></div>`;
+    $('wx').appendChild(d);
+    if ($('wx').children.length >= 3) $('wxa').hidden = true;
+  };
+  $('wxa').onclick = addX;
   document.querySelectorAll('[name=nm]').forEach(r => r.onchange = () => { $('wf').hidden = r.value === 'ap' && r.checked; });
   $('wst').onchange = () => { $('wsi').hidden = !$('wst').checked; };
   on('go', async () => {
     const mode = document.querySelector('[name=nm]:checked').value;
     if (mode === 'ap') {
       const a = await cmd({ cmd: 'ap' });
-      netInfo = { mode: 'ap', ap: a.ap, pass: a.pass };
+      netInfo = { mode: 'ap', ap: a.ap, pass: a.ap_pass || a.pass };
       return next('ok');
     }
     $('wr').innerHTML = `<span class="mut">${esc(u('net_trying'))}</span>`;
@@ -711,11 +753,36 @@ function stNet() {
     if ($('wst').checked) Object.assign(c, { static: true, ip: $('wi').value, gw: $('wg').value, mask: $('wm').value, dns: $('wd').value });
     try {
       const r = await cmd(c, evt('wifi'), 30000);
-      if (r.ok) { netInfo = Object.assign({ mode: 'sta' }, r); $('wr').innerHTML = `<span class="ok">✓ ${esc(u('net_ok'))}: ${esc(r.ip)}</span>`; await sleep(800); next('ok'); }
+      if (r.ok) {
+        netInfo = Object.assign({ mode: 'sta', ssid: c.ssid }, r);
+        wifiCreds = { ssid: c.ssid, pass: c.pass };
+        const extra = [...document.querySelectorAll('.wxr')].map(e => ({ ssid: e.querySelector('.wxs').value.trim(), pass: e.querySelector('.wxp').value })).filter(n => n.ssid);
+        if (extra.length) { try { await cmd({ cmd: 'config_set', cfg: { wifi: { extra } } }); netInfo.extra = extra.map(n => n.ssid); } catch (e) {} }
+        $('wr').innerHTML = `<span class="ok">✓ ${esc(u('net_ok'))}: ${esc(r.ip)}</span>`; await sleep(800); next('ok');
+      }
       else { $('wr').innerHTML = `<span class="bad">${esc(u('net_fail'))}</span>`; $('go').disabled = false; }
     } catch (e) { $('wr').innerHTML = `<span class="bad">${esc(u('net_fail'))}</span>`; $('go').disabled = false; }
   });
   bindSkip();
+}
+
+// --- accesso dal tasto BOOT: campo (chiuso, predefinito) o laboratorio (aperto)
+let accessOpen = false, wifiCreds = null, apInfo = null;
+function stAccess() {
+  let open = accessOpen;
+  const draw = () => {
+    card('st_access', `<p><b>${esc(u('acc_q'))}</b></p>
+      <div class="preset${!open ? ' on' : ''}" data-a="0"><b>${esc(u('acc_field'))}</b><br><span class="mut">${esc(u('acc_field_d'))}</span></div>
+      <div class="preset${open ? ' on' : ''}" data-a="1"><b>${esc(u('acc_lab'))}</b><br><span class="mut">${esc(u('acc_lab_d'))}</span></div>
+      <p class="mut">${esc(u('acc_change'))}</p>`, btn('go', 'next'));
+    document.querySelectorAll('[data-a]').forEach(e => e.onclick = () => { open = e.dataset.a === '1'; draw(); });
+    on('go', async () => {
+      accessOpen = open;
+      try { await cmd({ cmd: 'config_set', cfg: { access: { qr_open: open } } }); } catch (e) {}
+      next('ok');
+    });
+  };
+  draw();
 }
 
 // --- fine
@@ -724,10 +791,103 @@ function qrImg(text) {
   const q = qrcode(0, 'M'); q.addData(text); q.make();
   return q.createImgTag(5, 0);
 }
+// --- riepilogo da stampare: costruito nella pagina, niente viene inviato a nessuno
+function printSummary(withWifi) {
+  const qrBig = t => { if (typeof qrcode === 'undefined') return ''; const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2 }); };
+  const wesc = v => String(v || '').replace(/([\\;,:"])/g, '\\$1');
+  const row = (k, v) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`;
+  const b = x => `<b>${esc(x)}</b>`;
+  const date = new Date().toLocaleString(ul === 'it' ? 'it-IT' : 'en-GB');
+  let netRows = '';
+  if (netInfo && netInfo.mode === 'sta') {
+    netRows += row('WiFi', b(netInfo.ssid || '') + (withWifi && wifiCreds ? ` · ${esc(u('wpass'))}: ${b(wifiCreds.pass)}` : ` · ${esc(u('wpass'))}: <i>${esc(u('sum_wifi_hidden'))}</i>`));
+    if (netInfo.extra && netInfo.extra.length) netRows += row('WiFi +', esc(netInfo.extra.join(', ')));
+    netRows += row('IP', b(netInfo.ip) + ` · http://${esc(netInfo.host)}.local/`);
+  }
+  if (apInfo && apInfo.pass) netRows += row(u('ap_net'), b(apInfo.ap) + ` · ${esc(u('wpass'))}: ${b(apInfo.pass)}`);
+  const qrs = [];
+  if (apInfo && apInfo.pass) qrs.push([u('sum_qr_ap'), `WIFI:T:WPA;S:${wesc(apInfo.ap)};P:${wesc(apInfo.pass)};;`, apInfo.ap]);
+  const pageUrl = netInfo && netInfo.mode === 'sta' ? `http://${netInfo.ip}/` : 'http://192.168.4.1/';
+  qrs.push([u('sum_qr_page'), pageUrl, pageUrl]);
+  const checks = STEP_DEFS.filter(s => !['done', 'connect'].includes(s.id))
+    .map(s => `${esc(u(s.title))}: ${esc(u('r_' + (results[s.id] || 'skip')))}`).join(' · ');
+  const sens = (scanFound && scanFound.length) ? esc(scanFound.map(x => `${x.model || '?'} (0x${Number(x.addr).toString(16).padStart(2, '0')})`).join(', ')) : esc(u('sum_none'));
+  const html = `<!DOCTYPE html><html lang="${ul}"><head><meta charset="utf-8"><title>${esc(hw.name || 'Sensorium')} – ${esc(u('sum_title'))}</title>
+<style>
+ @page{size:A4;margin:16mm}
+ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111;margin:0;font-size:11pt}
+ header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px}
+ header img{height:46px;filter:brightness(0)}
+ h1{font-size:18pt;margin:0} .sub{color:#444;font-size:10pt}
+ .warn{border:2px solid #111;padding:8px 12px;font-weight:700;margin:10px 0 14px}
+ table{border-collapse:collapse;width:100%;margin-bottom:12px} th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #bbb;vertical-align:top} th{width:34%;font-weight:600;color:#333}
+ .qrs{display:flex;gap:24px;flex-wrap:wrap;margin:6px 0 12px} .qr{text-align:center;font-size:10pt;max-width:230px} .qr svg{width:180px;height:180px}
+ h2{font-size:12pt;margin:14px 0 6px} .mut{color:#444;font-size:9.5pt}
+ @media screen{body{max-width:190mm;margin:20px auto;padding:0 12px}}
+</style></head><body>
+<header><img src="${new URL('logo.svg', location.href)}" alt="Sensorium"><div><h1>${esc(hw.name || 'Sensorium')}</h1><div class="sub">Sensorium · ${esc(u('sum_title'))} · ${esc(date)}</div></div></header>
+<div class="warn">⚠ ${esc(u('sum_warn'))}</div>
+<table>
+ ${row(u('sum_board'), esc(hw.board_name || hw.board || ''))}
+ ${row(u('sum_fw'), esc(`${hw.product || 'Sensorium'} ${hw.fw || ''}${hw.variant ? ' (' + hw.variant + ')' : ''} · ID ${hw.id || ''}`))}
+ ${row(u('admin_user'), b('admin'))}
+ ${row(u('admin_pass'), b(finalPass))}
+ ${netRows}
+ ${row(u('sum_access'), esc(accessOpen ? u('acc_lab') : u('acc_field')))}
+</table>
+<div class="qrs">${qrs.map(([t, q, cap]) => `<div class="qr">${qrBig(q)}<div><b>${esc(t)}</b><br>${esc(cap)}</div></div>`).join('')}</div>
+<h2>${esc(u('sum_sensors'))}</h2><p>${sens}</p>
+<h2>${esc(u('sum_checks'))}</h2><p class="mut">${checks}</p>
+<p class="mut">${esc(accessOpen ? u('acc_lab_d') : u('acc_field_d'))}</p>
+<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script>
+</body></html>`;
+  const w = window.open('', '_blank');
+  if (!w) { alert(u('sum_popup')); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
+// --- reimpostazione della password di amministrazione via USB (pagina iniziale)
+async function pwReset() {
+  if (!('serial' in navigator)) { alert(u('no_serial')); return; }
+  $('intro').hidden = true; $('wiz').hidden = false;
+  $('prog').innerHTML = '';
+  card('pwr_title', `<p>${esc(u('connecting'))}</p>`);
+  try {
+    if (!writer) await openPort();
+    const got = waitFor(m => m.t === 'hw', 10000);
+    await resetBoard();
+    setTimeout(() => send({ cmd: 'hw' }).catch(() => {}), 2500);
+    await got;
+    card('pwr_title', `<p>${esc(u('pwr_q'))}</p><p class="mut">${esc(hw.name || '')} · ${esc(hw.product || '')} ${esc(hw.fw || '')}</p>`, btn('go', 'pwr_go') + btn('dc', 'disconnect', true));
+    on('go', async () => {
+      let r = null;
+      try { r = await cmd({ cmd: 'password_new' }); } catch (e) {}
+      let msg;
+      if (r && r.ok && r.pass) msg = `<p>${esc(u('pwr_done'))} <b class="big">${esc(r.pass)}</b></p>`;
+      else { let o = null; try { o = await cmd({ cmd: 'password' }); } catch (e) {} msg = o && o.pass ? `<p>${esc(u('pwr_old'))} <b class="big">${esc(o.pass)}</b></p>` : `<p class="bad">${esc(u('pwr_fail'))}</p>`; r = o || r; }
+      if (r && r.ap_pass) msg += `<p class="mut">${esc(u('pwr_ap'))} <b>${esc(r.ap)}</b> · ${esc(u('wpass'))}: <b>${esc(r.ap_pass)}</b></p>`;
+      card('pwr_title', msg, btn('dc', 'disconnect', true));
+      on('dc', disconnectHome);
+    });
+    on('dc', disconnectHome);
+  } catch (e) {
+    const help = ['np_1', 'np_2', 'np_3', 'np_4'].map(k => `<li>${esc(u(k))}</li>`).join('');
+    card('pwr_title', `<p class="bad">${esc(e.message === 'timeout' ? u('no_hw') : e.message)}</p><ol class="mut">${help}</ol>`, btn('dc', 'disconnect', true));
+    on('dc', disconnectHome);
+  }
+}
+
+async function disconnectHome() {
+  try { readerAbort && readerAbort.abort(); writer && writer.releaseLock(); await port.close(); } catch (e) {}
+  writer = null; port = null;
+  $('wiz').hidden = true; $('intro').hidden = false; window.scrollTo(0, 0);
+}
+
 async function stDone() {
   let a = {};
   try { a = await cmd({ cmd: 'done' }); } catch (e) {}
   finalPass = a.pass || '';
+  apInfo = { ap: a.ap || (netInfo && netInfo.ap) || '', pass: a.ap_pass || '' };
   results.done = 'ok'; progress();
   let net = '';
   if (netInfo && netInfo.mode === 'sta') {
@@ -744,22 +904,24 @@ async function stDone() {
     const r = results[s.id] || 'skip';
     return `<tr><td>${esc(u(s.title))}</td><td class="${r === 'ok' ? 'ok' : r === 'fail' ? 'bad' : 'mut'}">${esc(u('r_' + r))}</td></tr>`;
   }).join('');
-  card('done_title', `${net}<p>${esc(u('pw_note'))} <b>${esc(finalPass)}</b></p><h3>${esc(u('results'))}</h3><table>${rows}</table>`,
-    btn('rep', 'report', true) + btn('dc', 'disconnect', true));
+  const apLine = apInfo.pass ? `<p class="mut">${esc(u('ap_net'))}: <b>${esc(apInfo.ap)}</b> · ${esc(u('wpass'))}: <b>${esc(apInfo.pass)}</b></p>` : '';
+  card('done_title', `${net}<p>${esc(u('pw_note'))} <b>${esc(finalPass)}</b></p>${apLine}
+    <p><label><input type="checkbox" id="sumw"> ${esc(u('sum_wifi'))}</label></p>
+    <h3>${esc(u('results'))}</h3><table>${rows}</table>`,
+    btn('sum', 'sum_btn') + btn('rep', 'report', true) + btn('dc', 'disconnect', true));
+  $('sumw').hidden = $('sumw').parentElement.hidden = !wifiCreds;
+  $('sumw').onchange = () => { if ($('sumw').checked && !confirm(u('sum_wifi_confirm'))) $('sumw').checked = false; };
+  on('sum', () => printSummary($('sumw').checked));
   on('rep', () => {
     const rep = { date: new Date().toISOString(), hw, results, checks: extra, display: disp, sensors: scanFound, network: netInfo && { mode: netInfo.mode, ip: netInfo.ip, host: netInfo.host } };
     const b = new Blob([JSON.stringify(rep, null, 2)], { type: 'application/json' });
     const el = document.createElement('a'); el.href = URL.createObjectURL(b); el.download = `${hw.name || 'logger'}_setup.json`; el.click();
   });
-  on('dc', async () => {
-    try { readerAbort && readerAbort.abort(); writer && writer.releaseLock(); await port.close(); } catch (e) {}
-    writer = null; port = null;
-    // si torna alla pagina iniziale, pronta per un'altra scheda
-    $('wiz').hidden = true; $('intro').hidden = false; window.scrollTo(0, 0);
-  });
+  on('dc', disconnectHome);       // si torna alla pagina iniziale, pronta per un'altra scheda
 }
 
 // ------------------------------------------------------------------ avvio
+$('pwreset').onclick = pwReset;
 $('start').onclick = () => {
   if (!('serial' in navigator)) { alert(u('no_serial')); return; }
   $('intro').hidden = true; $('wiz').hidden = false;

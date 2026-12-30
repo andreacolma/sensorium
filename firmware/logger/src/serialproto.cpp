@@ -230,7 +230,7 @@ static void handle(JsonDocument& in) {
   if (!strcmp(cmd, "ap")) {
     JsonDocument c; c["wifi"]["ap_only"] = true;
     configFromJson(c.as<JsonVariantConst>()); configSave();
-    JsonDocument d; d["evt"] = "ack"; d["cmd"] = cmd; d["ok"] = true; d["ap"] = netApName(); d["pass"] = adminPass;
+    JsonDocument d; d["evt"] = "ack"; d["cmd"] = cmd; d["ok"] = true; d["ap"] = netApName(); d["pass"] = adminPass; d["ap_pass"] = apPass;
     protoEvt(d);
     return;
   }
@@ -239,12 +239,18 @@ static void handle(JsonDocument& in) {
     configSave();
     touchOn = ldrOn = false; ledSet(false, false, false);
     displayEndTest();
-    JsonDocument d; d["evt"] = "ack"; d["cmd"] = cmd; d["ok"] = true; d["pass"] = adminPass;
+    JsonDocument d; d["evt"] = "ack"; d["cmd"] = cmd; d["ok"] = true; d["pass"] = adminPass; d["ap"] = netApName(); d["ap_pass"] = apPass;
     protoEvt(d);
     return;
   }
   if (!strcmp(cmd, "password")) {     // la password si mostra solo via USB: chi ha il cavo ha il dispositivo
-    JsonDocument d; d["evt"] = "ack"; d["cmd"] = cmd; d["ok"] = true; d["pass"] = adminPass;
+    JsonDocument d; d["evt"] = "ack"; d["cmd"] = cmd; d["ok"] = true; d["pass"] = adminPass; d["ap"] = netApName(); d["ap_pass"] = apPass;
+    protoEvt(d);
+    return;
+  }
+  if (!strcmp(cmd, "password_new")) { // nuova password di amministrazione (recupero via USB); la configurazione resta
+    configNewAdminPassword();
+    JsonDocument d; d["evt"] = "ack"; d["cmd"] = cmd; d["ok"] = true; d["pass"] = adminPass; d["ap"] = netApName(); d["ap_pass"] = apPass;
     protoEvt(d);
     return;
   }

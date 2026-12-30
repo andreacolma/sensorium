@@ -12,7 +12,8 @@ static bool apMode = false, mdnsUp = false, ntpSynced = false;
 static char apName[33], hostName[33];
 static char timeSrc[10] = "";
 static uint32_t lastTry = 0, staSince = 0, lostSince = 0, lastScan = 0;
-static int curNet = -1;            // 0 = rete principale, 1.. = reti aggiuntive
+static int curNet = -1;
+static uint32_t apTempUntil = 0;   // AP acceso dal tasto BOOT: si spegne da solo se nessuno e' collegato            // 0 = rete principale, 1.. = reti aggiuntive
 static bool scanning = false;
 
 static void onSync(struct timeval*) { ntpSynced = true; strcpy(timeSrc, "ntp"); }
@@ -38,8 +39,8 @@ void netSetTime(uint32_t epoch, const char* source) {
 static void startAP() {
   if (apMode) return;
   WiFi.mode(cfg.ssid[0] && !cfg.ap_only ? WIFI_AP_STA : WIFI_AP);
-  // la password dell'AP e' quella di amministrazione, mostrata sul display e sulla seriale
-  WiFi.softAP(apName, adminPass);
+  // password propria della rete (non quella di amministrazione): mostrata sul display e dal QR del tasto BOOT
+  WiFi.softAP(apName, apPass);
   dns.start(53, "*", WiFi.softAPIP());
   apMode = true;
   Serial.printf("[net] AP %s  http://%s\n", apName, WiFi.softAPIP().toString().c_str());
@@ -130,8 +131,19 @@ bool netTryConnect(const char* ssid, const char* pass, uint32_t timeoutMs) {
   return false;
 }
 
+// accende la rete propria per un po' (tasto BOOT); se era gia' accesa per altri motivi non cambia nulla
+void netStartApTemp(uint32_t ms) {
+  if (apMode && !apTempUntil) return;
+  startAP();
+  apTempUntil = millis() + ms;
+}
+
 void netLoop() {
   if (apMode) dns.processNextRequest();
+  if (apTempUntil && (int32_t)(millis() - apTempUntil) > 0) {
+    if (WiFi.softAPgetStationNum() == 0) { apTempUntil = 0; if (cfg.setup_done && !cfg.ap_only && cfg.ssid[0]) stopAP(); }
+    else apTempUntil = millis() + 60000;      // qualcuno e' collegato: si riprova tra un minuto
+  }
   bool c = netConnected();
   if (c && !mdnsUp) {
     if (MDNS.begin(hostName)) {

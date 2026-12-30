@@ -30,6 +30,13 @@ static const KV EN[] = {
   {"sensor_missing", "missing"},
   {"sensor_error", "error"},
   {"sensor_wait", "waiting"},
+  {"acc_wifi", "1/2  Join the device network"},
+  {"acc_page", "2/2  Open the device page"},
+  {"acc_admin", "User"},
+  {"acc_url", "Address"},
+  {"admin_pass", "Admin password (web page)"},
+  {"acc_closed", "Admin password required (field mode)"},
+  {"acc_hint", "BOOT: next QR   touch: close"},
   {nullptr, nullptr}
 };
 

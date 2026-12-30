@@ -9,6 +9,7 @@ bool netIsAP();
 String netIp();
 const char* netSsid();
 const char* netApName();
+void netStartApTemp(uint32_t ms);   // rete propria accesa per ms (tasto BOOT)
 const char* netHostname();
 int  netRssi();
 bool netTimeSynced();         // NTP riuscito almeno una volta

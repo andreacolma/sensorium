@@ -35,6 +35,7 @@ struct Config {
   char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";
   // scheda (profilo pin) e risultati del collaudo guidato
   char board[12] = "cyd28";
+  bool qr_open = false;           // QR del tasto BOOT con la password di amministrazione ("laboratorio"); false = "campo"
   uint8_t led_ok = 7;             // colori del LED RGB visti al collaudo: bit0 rosso, bit1 verde, bit2 blu
   bool ldr_ok = true;             // false: sensore di luce assente o non funzionante
   // bus I2C
@@ -71,6 +72,8 @@ struct Config {
 
 extern Config cfg;
 extern char adminPass[16];
+extern char apPass[16];           // password della rete propria (AP): solo accesso alla rete, non all'amministrazione
+void configNewAdminPassword();     // nuova password di amministrazione casuale (dalla seriale)
 extern char deviceId[8];          // ultime 4 cifre esadecimali del MAC, es. "A1B2"
 
 void configBegin();               // monta LittleFS, carica config, genera password
