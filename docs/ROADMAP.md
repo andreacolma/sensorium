@@ -12,6 +12,12 @@ detection, flash log duration estimate, help for cables and the CH340 driver.
 Still open: photos of the boards in the installer, status colours chosen
 among the working LED colours (the firmware has no LED status yet).
 
+- BOOT held 2 s: show on the display how to reach the device in AP mode (starting the
+  AP if it is not running): a standard WiFi QR (WIFI:T:WPA;S:...;P:...;;) that phones
+  join directly, then a second QR with the page address and the admin login. One QR
+  cannot both join a network and open a page. Physical access shows the admin
+  password: accepted (whoever holds the board can already reinstall it); the screen
+  closes by itself after 60 s or on a touch. Must not clash with BOOT 10 s recovery
 - Display flicker (seen on v0.4.6): the header is cleared and redrawn every second and
   value tiles are cleared before each update. Redraw the header only when the minute,
   WiFi state or page changes; redraw only tiles whose text changed, drawing them in an
