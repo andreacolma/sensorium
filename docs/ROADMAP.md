@@ -39,8 +39,12 @@ among the working LED colours (the firmware has no LED status yet).
   found, field/lab choice. Built in the browser, nothing is uploaded. Simplest
   route: a print-styled page and the browser's "Save as PDF" (no library); jsPDF
   only if a direct download is needed. Big notice "contains passwords: keep it
-  safe". The home WiFi password is not printed by default. Keeps the JSON report
-  for support
+  safe". The home WiFi password is not printed by default: a "Print the WiFi
+  password" checkbox, off by default; ticking it asks for confirmation with the
+  risks in short (anyone who sees or photographs the sheet can join the network
+  and the other devices on it; the sheet travels with the device). Sensorium logo
+  at the top, drawn with the palette chosen for this device (as on its display).
+  Keeps the JSON report for support
 - Display flicker (seen on v0.4.6): the header is cleared and redrawn every second and
   value tiles are cleared before each update. Redraw the header only when the minute,
   WiFi state or page changes; redraw only tiles whose text changed, drawing them in an
