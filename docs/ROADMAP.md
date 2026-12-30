@@ -22,6 +22,8 @@ in the installer, display flicker fix (changed parts drawn off-screen and pushed
 one go). BOOT held 6 s still starts the touch calibration on the device.
 Note for upgrades: the device network (AP) now has its own password, shown on the
 setup screen, with BOOT and in the summary.
+Fixed after v0.5.0 (in the next build): on the BOOT access screen the "admin password
+required" line wraps instead of being cut off.
 
 - WebSocket live stream (in addition to REST)
 - MQTT + Home Assistant discovery

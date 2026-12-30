@@ -668,7 +668,22 @@ static void drawAccess() {
     kv(T("acc_url"), "http://192.168.4.1", C_TEXT);
     if (netConnected()) { kv(T("wifi"), netIp().c_str(), C_TEXT); }
     if (cfg.qr_open) { kv(T("acc_admin"), "admin", C_TEXT); kv(T("password"), adminPass, TFT_YELLOW); }
-    else { lcd.setFont(&fonts::Font0); lcd.setTextColor(C_MUTED, C_BG); lcd.drawString(T("acc_closed"), tx, ty); ty += 12; }
+    else {
+      // a capo sulle parole: a destra del QR lo spazio e' stretto
+      lcd.setFont(&fonts::Font0); lcd.setTextColor(C_MUTED, C_BG); lcd.setTextDatum(top_left);
+      int maxW = w - tx - 6;
+      String txt = T("acc_closed"), ln;
+      int i = 0;
+      while (i <= (int)txt.length()) {
+        int sp = txt.indexOf(' ', i); if (sp < 0) sp = txt.length();
+        String word = txt.substring(i, sp);
+        String cand = ln.length() ? ln + " " + word : word;
+        if (ln.length() && lcd.textWidth(cand) > maxW) { lcd.drawString(ln, tx, ty); ty += 10; ln = word; }
+        else ln = cand;
+        i = sp + 1;
+      }
+      if (ln.length()) { lcd.drawString(ln, tx, ty); ty += 10; }
+    }
   }
   lcd.setFont(&fonts::Font0); lcd.setTextDatum(bottom_center); lcd.setTextColor(C_MUTED, C_BG);
   lcd.drawString(T("acc_hint"), w / 2, h - 3);
