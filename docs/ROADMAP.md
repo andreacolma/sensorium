@@ -15,6 +15,12 @@ Installer fixes from the first real-user test (v0.4.1, classic CYD, Windows):
 - RGB LED: test one colour at a time ("I see it" / "I don't see it") instead
   of yes/no on the sequence; save which colours work and pick status colours
   only among them (seen: red never lit, only "Skip" was available)
+- Light sensor: the tested board has no LDR next to the display. Add a
+  "There is no sensor" answer, try to detect it automatically (value stuck at
+  the ends of the range or not changing), and mark the board as having no LDR
+  so auto-brightness is disabled. Together with the red LED not lighting,
+  it may be a different CYD revision: collect board photos and labels to
+  build the board table
 - CH340 driver help: when the browser finds no serial port, show a short
   guide: data cable (not charge-only), Windows Update > Advanced options >
   Optional updates > Driver updates (WCH CH340), or the WCH driver; macOS
