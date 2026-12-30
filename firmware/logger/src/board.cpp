@@ -10,10 +10,36 @@ const BoardProfile BOARD_CYD28 = {
   4, 16, 17,
   34,
   27, 22,
-  0
+  0,
+  -1, -1
 };
 
+// LCDWiki E32R28T / E32R28T-1 (PCB arancione, USB-C, ESP32-32E): stesso display e touch del CYD,
+// LED rosso su IO22, niente LDR (IO34 = batteria), niente connettore I2C: I2C sul connettore SPI
+// (IO27 + IO18, condivisi con la microSD, che quindi non si puo' usare). IO4 = amplificatore.
+const BoardProfile BOARD_E32R28T = {
+  "e32r28t", "LCDWiki E32R28T (2.8\" ESP32-32E, USB-C)",
+  14, 13, 12, 15, 2, -1, 21,
+  240, 320,
+  25, 32, 39, 33, 36,
+  22, 16, 17,
+  -1,
+  27, 18,
+  0,
+  4, 34
+};
+
+const BoardProfile* const BOARDS[] = { &BOARD_CYD28, &BOARD_E32R28T };
+const int BOARD_COUNT = sizeof(BOARDS) / sizeof(BOARDS[0]);
 const BoardProfile* board = &BOARD_CYD28;
+
+bool boardSelect(const char* id) {
+  for (int i = 0; i < BOARD_COUNT; i++)
+    if (!strcmp(BOARDS[i]->id, id)) { board = BOARDS[i]; return true; }
+  return false;
+}
+
+bool boardHasLdr() { return board->ldr >= 0 && cfg.ldr_ok; }
 
 void boardBegin() {
   if (cfg.pwr_pin != board->led_r) pinMode(board->led_r, OUTPUT);
@@ -23,16 +49,21 @@ void boardBegin() {
   pinMode(board->tp_clk, OUTPUT); pinMode(board->tp_mosi, OUTPUT);
   pinMode(board->tp_cs, OUTPUT);  digitalWrite(board->tp_cs, HIGH);
   pinMode(board->tp_miso, INPUT); pinMode(board->tp_irq, INPUT);
-  analogSetPinAttenuation(board->ldr, ADC_11db);
+  if (board->ldr >= 0) analogSetPinAttenuation(board->ldr, ADC_11db);
+  if (board->batt >= 0) analogSetPinAttenuation(board->batt, ADC_11db);
+  if (board->amp_en >= 0) { pinMode(board->amp_en, OUTPUT); digitalWrite(board->amp_en, HIGH); }   // amplificatore spento
   pinMode(board->boot_btn, INPUT_PULLUP);
 }
 
-bool boardPowerPinAllowed(int pin) { return pin == 4 || pin == 16 || pin == 17 || pin == 1; }
+bool boardPowerPinAllowed(int pin) {
+  return pin == 1 || pin == board->led_r || pin == board->led_g || pin == board->led_b;
+}
 const char* boardPowerPinNote(int pin) {
-  switch (pin) {
-    case 4: return "LED R"; case 16: return "LED G"; case 17: return "LED B";
-    case 1: return "TX (serial disabled)"; default: return "";
-  }
+  if (pin == board->led_r) return "LED R";
+  if (pin == board->led_g) return "LED G";
+  if (pin == board->led_b) return "LED B";
+  if (pin == 1) return "TX (serial disabled)";
+  return "";
 }
 
 void ledSet(bool r, bool g, bool b) {
@@ -42,6 +73,7 @@ void ledSet(bool r, bool g, bool b) {
 }
 
 int ldrRead() {
+  if (board->ldr < 0) return -1;
   // sul CYD la LDR tira verso massa con la luce: invertiamo per avere "piu' alto = piu' luce"
   return 4095 - analogRead(board->ldr);
 }

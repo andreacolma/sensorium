@@ -49,6 +49,11 @@ void hwToJson(JsonDocument& doc) {
   doc["flash_mb"] = ESP.getFlashChipSize() / (1024 * 1024);
   doc["psram"] = psramFound();
   doc["board"] = board->id;
+  doc["board_name"] = board->name;
+  JsonArray bl = doc["boards"].to<JsonArray>();
+  for (int k = 0; k < BOARD_COUNT; k++) bl.add(BOARDS[k]->id);
+  doc["has_ldr"] = board->ldr >= 0;
+  doc["led_ok"] = cfg.led_ok; doc["ldr_ok"] = cfg.ldr_ok;
   if (strcmp(displayController(), "none")) {
     JsonObject d = doc["display"].to<JsonObject>();
     d["ctrl"] = displayController();
@@ -63,7 +68,7 @@ void hwToJson(JsonDocument& doc) {
   doc["touch"] = "XPT2046";
   doc["touch_cal"] = cfg.touch.ok;
   doc["theme"] = cfg.theme;
-  doc["sd"] = nullptr;      // microSD: in arrivo nella v0.2
+  doc["sd"] = nullptr;      // microSD: non ancora gestita
   JsonObject i = doc["i2c"].to<JsonObject>();
   i["sda"] = i2cSda(); i["scl"] = i2cScl(); i["khz"] = cfg.i2c_khz; i["recoveries"] = i2cRecoveries;
   i["pwr_pin"] = cfg.pwr_pin; i["power_cycles"] = i2cPowerCycles;

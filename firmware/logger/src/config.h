@@ -29,6 +29,10 @@ struct Config {
   char ip[16] = "", gw[16] = "", mask[16] = "", dns[16] = "";
   char ntp[48] = "pool.ntp.org";
   char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";
+  // scheda (profilo pin) e risultati del collaudo guidato
+  char board[12] = "cyd28";
+  uint8_t led_ok = 7;             // colori del LED RGB visti al collaudo: bit0 rosso, bit1 verde, bit2 blu
+  bool ldr_ok = true;             // false: sensore di luce assente o non funzionante
   // bus I2C
   bool i2c_swap = false;
   uint16_t i2c_khz = 50;

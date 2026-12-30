@@ -1,7 +1,8 @@
 #pragma once
 #include <Arduino.h>
 
-// Profilo scheda: ESP32-2432S028R ("CYD" 2.8"). Altri profili si aggiungeranno qui.
+// Profili scheda: ESP32-2432S028R ("CYD" 2.8") e sosia compatibili.
+// La scheda si sceglie nell'installazione guidata (cfg.board).
 struct BoardProfile {
   const char* id;
   const char* name;
@@ -15,10 +16,19 @@ struct BoardProfile {
   int8_t ldr;                          // fotoresistenza (ADC)
   int8_t i2c_a, i2c_b;                 // pin del connettore CN1 (default SDA=a, SCL=b)
   int8_t boot_btn;
+  int8_t amp_en;                       // abilitazione amplificatore audio (attiva bassa), -1 = assente
+  int8_t batt;                         // ADC tensione batteria, -1 = assente
 };
 
 extern const BoardProfile BOARD_CYD28;
+extern const BoardProfile BOARD_E32R28T;
 extern const BoardProfile* board;
+extern const BoardProfile* const BOARDS[];
+extern const int BOARD_COUNT;
+
+// sceglie il profilo per id; false (e profilo invariato) se l'id non esiste
+bool boardSelect(const char* id);
+bool boardHasLdr();
 
 void boardBegin();
 // pin utilizzabili per alimentare i sensori su questa scheda (LED RGB, TX seriale)

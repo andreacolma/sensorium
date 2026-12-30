@@ -8,7 +8,7 @@
     "password": "Password",
     "open": "Poi apri",
     "no_sensors": "Nessun sensore trovato",
-    "check_cable": "Controlla il cavo I2C (CN1)",
+    "check_cable": "Controlla il cavo dei sensori I2C",
     "waiting_time": "In attesa dell'ora",
     "sensors": "Sensori",
     "uptime": "Acceso da",

@@ -247,9 +247,24 @@ bool touchCalibrateOnDevice() {
   for (int i = 0; i < 4; i++) {
     displayShowPattern(TP_TARGET, tx[i], ty[i]);
     if (!waitTap(raw[i], 30000)) { testMode = false; uiBegin(); return false; }
+    // un tocco vicino a uno precedente non e' sul bersaglio: si ripete lo stesso punto
+    bool near = false;
+    for (int k = 0; k < i; k++) if (hypotf((float)raw[i].x - raw[k].x, (float)raw[i].y - raw[k].y) < 600) near = true;
+    if (near) i--;
   }
-  // stessi calcoli della pagina dell'installer
+  // stessi controlli e calcoli della pagina dell'installer: i quattro punti devono formare un rettangolo,
+  // altrimenti la calibrazione precedente resta com'era
   bool swap = abs((int)raw[1].y - (int)raw[0].y) > abs((int)raw[1].x - (int)raw[0].x);
+  auto dx = [&](int a, int b) { return (int)raw[b].x - (int)raw[a].x; };
+  auto dy = [&](int a, int b) { return (int)raw[b].y - (int)raw[a].y; };
+  auto mainC = [&](int a, int b) { return swap ? dy(a, b) : dx(a, b); };
+  auto crossC = [&](int a, int b) { return swap ? dx(a, b) : dy(a, b); };
+  bool okRect =
+    abs(mainC(0, 1)) > 3 * abs(crossC(0, 1)) && abs(mainC(3, 2)) > 3 * abs(crossC(3, 2)) &&
+    abs(crossC(0, 3)) > 3 * abs(mainC(0, 3)) && abs(crossC(1, 2)) > 3 * abs(mainC(1, 2)) &&
+    (mainC(0, 1) > 0) == (mainC(3, 2) > 0) && (crossC(0, 3) > 0) == (crossC(1, 2) > 0) &&
+    abs(mainC(0, 1)) > 1000 && abs(crossC(0, 3)) > 1000;
+  if (!okRect) { testMode = false; uiBegin(); return false; }
   auto lin = [](float rA, float rB, float sA, float sB, int size, int16_t& o0, int16_t& o1) {
     float b = (rB - rA) / (sB - sA), a = rA - b * sA; o0 = lroundf(a); o1 = lroundf(a + b * (size - 1));
   };

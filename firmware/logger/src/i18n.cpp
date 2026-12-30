@@ -10,7 +10,7 @@ static const KV EN[] = {
   {"password", "Password"},
   {"open", "Then open"},
   {"no_sensors", "No sensors found"},
-  {"check_cable", "Check the I2C cable (CN1)"},
+  {"check_cable", "Check the I2C sensor cable"},
   {"waiting_time", "Waiting for time sync"},
   {"sensors", "Sensors"},
   {"uptime", "Uptime"},

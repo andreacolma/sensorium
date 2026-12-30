@@ -25,8 +25,19 @@ const U = {
     o_ok: 'This is the right way up', theme_q: 'Colour theme',
     bl_q: 'Did the screen dim and come back?', t_hint: 'Touch the target on the board screen with a fingertip or a stylus.', t_waiting: 'Waiting for touch',
     t_test: 'Now touch anywhere on the board: the dot here must follow your finger.', t_ok: 'Works', t_redo: 'Not precise, calibrate again',
+    t_restart: 'Start over', t_far: 'That touch was too close to a previous one. Touch exactly the target shown on the board.',
+    t_bad: 'The four touches do not form a rectangle: probably one was not on the target. Let\'s start over.',
     led_q: 'Did the LED on the back show red, green and blue, in this order?', ldr_hint: 'Cover the small light sensor next to the display with a finger.',
-    ldr_ok: 'Light sensor works.', sens_scan: 'Searching for sensors on the I2C connector…', sens_none: 'No I2C devices found. Check the cable on CN1 (GND, IO22, IO27, 3.3V), or continue without sensors.',
+    led_one: 'The LED on the back of the board should now be lit in this colour:', led_see: 'I see it', led_nosee: 'I don\'t see it', led_blink: 'Blink it',
+    led_r: 'red', led_g: 'green', led_b: 'blue', led_res: 'Colours seen:',
+    ldr_none: 'There is no light sensor', ldr_flat: 'The reading does not change: this board may have no light sensor.', ldr_absent: 'This board has no light sensor: step skipped.',
+    ldr_ok: 'Light sensor works.', sens_scan: 'Searching for sensors on the I2C connector…', sens_none: 'No I2C devices found. Check the sensor cable (SDA on IO{sda}, SCL on IO{scl}, 3.3V, GND), or continue without sensors.',
+    st_board: 'Board', b_q: 'Which board do you have? Look at the back.',
+    b_cyd28: 'ESP32-2432S028R ("CYD"): yellow board, micro-USB (sometimes also USB-C), small light sensor next to the display, 4-pin I2C connector CN1.',
+    b_e32r28t: 'LCDWiki E32R28T: orange board, USB-C only, "2.8\" LCD Display ESP32-32E" printed on the back, no light sensor.',
+    b_e32_note: 'On this board the sensors go on the SPI connector: SDA on IO27, SCL on IO18, 3.3V and GND from the 3-pin port (3.3V, IO35, GND). The microSD cannot be used: the log is kept in the internal flash only.',
+    b_switch: 'Saving and restarting the board…', b_fail: 'The board did not come back after the restart. Unplug and plug the USB cable, then press "Try again".',
+    log_est: 'With these settings the internal memory holds about {d} days of data; older data is overwritten.',
     sens_unknown: 'Unknown device', sens_use: 'Use these sensors', sens_rescan: 'Scan again', sens_live: 'Live values. Optional check: breathe on the humidity sensor, warm up the thermocouple or cover the light sensor.',
     sens_changed: 'reacts', p_title: 'Suggested settings', p_hint: 'Based on the sensors found. You can change everything later from the web page.',
     dev_name: 'Device name', sample_s: 'Sample every (s)', log_s: 'Log every (s)', ch_names: 'Channel names', apply: 'Apply',
@@ -36,7 +47,12 @@ const U = {
     done_title: 'Your logger is ready', open_page: 'Open the device page', open_hint: 'Or scan the QR code with your phone. The computer must be on the same network (guest networks often isolate devices).',
     ap_hint: 'Join this WiFi with your phone or computer, then open', pw_note: 'Device password (needed to change the settings):',
     report: 'Download the setup report', results: 'Hardware check', r_ok: 'OK', r_fail: 'problem', r_skip: 'skipped', disconnect: 'Disconnect',
-    no_serial: 'Web Serial is not available. Use Chrome or Edge on a desktop computer.'
+    no_serial: 'Web Serial is not available. Use Chrome or Edge on a desktop computer.',
+    np_q: 'The board does not appear in the list?',
+    np_1: 'Use a data USB cable: many cables only charge. If the board lights up but the list stays empty, try another cable.',
+    np_2: 'Windows: the board uses a CH340 USB chip. Open Settings → Windows Update → Advanced options → Optional updates → Driver updates, select the "wch.cn" CH340 driver and install it. Then unplug and plug the board.',
+    np_3: 'If it is not there, install the CH340 driver from the maker of the chip (WCH, wch-ic.com) and restart the computer.',
+    np_4: 'macOS and Linux usually need nothing. Close other programs that may be using the port (Arduino IDE serial monitor, other browser tabs).'
   },
   it: {
     title: 'Installa e configura in pochi minuti',
@@ -59,8 +75,19 @@ const U = {
     o_ok: 'Il verso è giusto', theme_q: 'Tema colori',
     bl_q: 'Lo schermo si è abbassato e poi riacceso?', t_hint: 'Tocca il bersaglio sullo schermo della scheda con un dito o un pennino.', t_waiting: 'In attesa del tocco',
     t_test: 'Ora tocca un punto qualsiasi della scheda: il puntino qui deve seguire il dito.', t_ok: 'Funziona', t_redo: 'Non è preciso, ricalibra',
+    t_restart: 'Ricomincia', t_far: 'Il tocco era troppo vicino a uno precedente. Tocca esattamente il bersaglio mostrato sulla scheda.',
+    t_bad: 'I quattro tocchi non formano un rettangolo: probabilmente uno non era sul bersaglio. Ricominciamo.',
     led_q: 'Il LED sul retro si è acceso rosso, verde e blu, in quest\'ordine?', ldr_hint: 'Copri con un dito il piccolo sensore di luce accanto al display.',
-    ldr_ok: 'Il sensore di luce funziona.', sens_scan: 'Ricerca dei sensori sul connettore I2C…', sens_none: 'Nessun dispositivo I2C trovato. Controlla il cavo su CN1 (GND, IO22, IO27, 3.3V), oppure continua senza sensori.',
+    led_one: 'Il LED sul retro della scheda ora dovrebbe essere acceso di questo colore:', led_see: 'Lo vedo', led_nosee: 'Non lo vedo', led_blink: 'Fallo lampeggiare',
+    led_r: 'rosso', led_g: 'verde', led_b: 'blu', led_res: 'Colori visti:',
+    ldr_none: 'Il sensore di luce non c\'è', ldr_flat: 'La lettura non cambia: questa scheda potrebbe non avere il sensore di luce.', ldr_absent: 'Questa scheda non ha il sensore di luce: passo saltato.',
+    ldr_ok: 'Il sensore di luce funziona.', sens_scan: 'Ricerca dei sensori sul connettore I2C…', sens_none: 'Nessun dispositivo I2C trovato. Controlla il cavo dei sensori (SDA su IO{sda}, SCL su IO{scl}, 3,3 V, GND), oppure continua senza sensori.',
+    st_board: 'Scheda', b_q: 'Quale scheda hai? Guarda il retro.',
+    b_cyd28: 'ESP32-2432S028R ("CYD"): scheda gialla, micro-USB (a volte anche USB-C), piccolo sensore di luce accanto al display, connettore I2C a 4 pin CN1.',
+    b_e32r28t: 'LCDWiki E32R28T: scheda arancione, solo USB-C, scritta "2.8\" LCD Display ESP32-32E" sul retro, niente sensore di luce.',
+    b_e32_note: 'Su questa scheda i sensori vanno sul connettore SPI: SDA su IO27, SCL su IO18, 3,3 V e GND dalla porta a 3 pin (3.3V, IO35, GND). La microSD non si può usare: il log resta solo nella memoria flash interna.',
+    b_switch: 'Salvo e riavvio la scheda…', b_fail: 'La scheda non ha risposto dopo il riavvio. Scollega e ricollega il cavo USB, poi premi "Riprova".',
+    log_est: 'Con queste impostazioni la memoria interna contiene circa {d} giorni di dati; i più vecchi vengono sovrascritti.',
     sens_unknown: 'Dispositivo sconosciuto', sens_use: 'Usa questi sensori', sens_rescan: 'Cerca di nuovo', sens_live: 'Valori in tempo reale. Prova facoltativa: alita sul sensore di umidità, scalda la termocoppia o copri il sensore di luce.',
     sens_changed: 'reagisce', p_title: 'Impostazioni consigliate', p_hint: 'In base ai sensori trovati. Puoi cambiare tutto anche dopo, dalla pagina web.',
     dev_name: 'Nome del dispositivo', sample_s: 'Campione ogni (s)', log_s: 'Log ogni (s)', ch_names: 'Nomi dei canali', apply: 'Applica',
@@ -70,7 +97,12 @@ const U = {
     done_title: 'Il tuo logger è pronto', open_page: 'Apri la pagina del dispositivo', open_hint: 'Oppure inquadra il QR code col telefono. Il computer deve essere sulla stessa rete (le reti ospiti spesso isolano i dispositivi).',
     ap_hint: 'Collegati a questo WiFi col telefono o col computer, poi apri', pw_note: 'Password del dispositivo (serve per cambiare le impostazioni):',
     report: 'Scarica il report della configurazione', results: 'Collaudo', r_ok: 'OK', r_fail: 'problema', r_skip: 'saltato', disconnect: 'Disconnetti',
-    no_serial: 'Web Serial non è disponibile. Usa Chrome o Edge su un computer.'
+    no_serial: 'Web Serial non è disponibile. Usa Chrome o Edge su un computer.',
+    np_q: 'La scheda non compare nell\'elenco?',
+    np_1: 'Usa un cavo USB dati: molti cavi servono solo a caricare. Se la scheda si accende ma l\'elenco resta vuoto, prova un altro cavo.',
+    np_2: 'Windows: la scheda usa il chip USB CH340. Apri Impostazioni → Windows Update → Opzioni avanzate → Aggiornamenti facoltativi → Aggiornamenti driver, seleziona il driver "wch.cn" CH340 e installalo. Poi scollega e ricollega la scheda.',
+    np_3: 'Se non compare, installa il driver CH340 dal produttore del chip (WCH, wch-ic.com) e riavvia il computer.',
+    np_4: 'Su macOS e Linux di solito non serve nulla. Chiudi altri programmi che potrebbero usare la porta (monitor seriale di Arduino IDE, altre schede del browser).'
   }
 };
 let ul = (navigator.language || 'en').toLowerCase().startsWith('it') ? 'it' : 'en';
@@ -236,12 +268,13 @@ let disp = { ctrl: 'ili9341', inv: 0, bgr: 0, rot: 1, w: 320, h: 240, tries: 0, 
 
 const STEP_DEFS = [
   { id: 'connect', title: 'st_connect' },
+  { id: 'board', title: 'st_board' },
   { id: 'display', title: 'st_display', needs: () => hw && hw.display },
   { id: 'orient', title: 'st_orient', needs: () => hw && hw.display && results.display !== 'fail' },
   { id: 'backlight', title: 'st_backlight', needs: () => hw && hw.display && results.display !== 'fail' },
   { id: 'touch', title: 'st_touch', needs: () => hw && hw.display && results.display !== 'fail' },
   { id: 'led', title: 'st_led' },
-  { id: 'ldr', title: 'st_ldr' },
+  { id: 'ldr', title: 'st_ldr', needs: () => !hw || hw.has_ldr !== false },
   { id: 'sensors', title: 'st_sensors' },
   { id: 'preset', title: 'st_preset' },
   { id: 'lang', title: 'st_lang' },
@@ -276,7 +309,7 @@ function bindSkip() { on('skip', () => next('skip')); }
 
 function render() {
   const id = STEP_DEFS[cur].id;
-  ({ connect: stConnect, display: stDisplay, orient: stOrient, backlight: stBacklight, touch: stTouch, led: stLed, ldr: stLdr,
+  ({ connect: stConnect, board: stBoard, display: stDisplay, orient: stOrient, backlight: stBacklight, touch: stTouch, led: stLed, ldr: stLdr,
      sensors: stSensors, preset: stPreset, lang: stLang, net: stNet, done: stDone })[id]();
 }
 
@@ -304,9 +337,38 @@ async function stConnect() {
       <tr><td>Firmware</td><td>${esc(hw.product)} ${esc(hw.fw)} · ID ${esc(hw.id)}</td></tr></table>`, btn('go', 'next'));
     on('go', () => next('ok'));
   } catch (e) {
-    card('st_connect', `<p class="bad">${esc(e.message === 'timeout' ? u('no_hw') : e.message)}</p>`, btn('re', 'retry'));
+    const help = ['np_1', 'np_2', 'np_3', 'np_4'].map(k => `<li>${esc(u(k))}</li>`).join('');
+    card('st_connect', `<p class="bad">${esc(e.message === 'timeout' ? u('no_hw') : e.message)}</p><p class="mut"><b>${esc(u('np_q'))}</b></p><ol class="mut">${help}</ol>`, btn('re', 'retry'));
     on('re', async () => { try { if (port) { readerAbort && readerAbort.abort(); writer && writer.releaseLock(); await port.close(); } } catch (x) {} writer = null; stConnect(); });
   }
+}
+
+// --- scheda: il profilo dei pin non si puo' riconoscere con certezza, lo sceglie l'utente
+async function stBoard() {
+  const list = (hw.boards && hw.boards.length) ? hw.boards : ['cyd28'];
+  let sel = hw.board || 'cyd28';
+  const draw = () => {
+    card('st_board', `<p><b>${esc(u('b_q'))}</b></p>
+      <div id="bl">${list.map(b => `<div class="preset${b === sel ? ' on' : ''}" data-b="${esc(b)}">${esc(u('b_' + b))}</div>`).join('')}</div>
+      ${sel === 'e32r28t' ? `<p class="mut">${esc(u('b_e32_note'))}</p>` : ''}`, btn('go', 'next'));
+    document.querySelectorAll('[data-b]').forEach(e => e.onclick = () => { sel = e.dataset.b; draw(); });
+    on('go', async () => {
+      if (sel === hw.board || !hw.boards) return next('ok');
+      card('st_board', `<p>${esc(u('b_switch'))}</p>`);
+      try {
+        await cmd({ cmd: 'config_set', cfg: { hw: { board: sel } } });
+        const got = waitFor(m => m.t === 'hw' && m.d.board === sel, 15000);
+        await send({ cmd: 'reboot' });
+        setTimeout(() => send({ cmd: 'hw' }).catch(() => {}), 4000);
+        await got;
+        next('ok');
+      } catch (e) {
+        card('st_board', `<p class="bad">${esc(u('b_fail'))}</p>`, btn('re', 'retry'));
+        on('re', async () => { try { const g = waitFor(m => m.t === 'hw', 8000); await send({ cmd: 'hw' }); await g; } catch (x) {} stBoard(); });
+      }
+    });
+  };
+  draw();
 }
 
 // --- display
@@ -380,23 +442,50 @@ async function stBacklight() {
   on('by', () => next('ok')); on('bn', () => next('fail')); on('br', run);
 }
 
-// --- touch: calibrazione a 4 punti e prova libera
+// --- touch: calibrazione a 4 punti e prova libera.
+// Ogni tocco viene controllato; la calibrazione si salva solo dopo che la prova libera e' confermata.
 async function stTouch() {
   const m = 20, W = disp.w, H = disp.h;
   const targets = [[m, m], [W - m, m], [W - m, H - m], [m, H - m]];
-  const raw = [];
+  let raw = [], aborted = false;
+  const quit = async res => {
+    aborted = true; listeners.clear();
+    await send({ cmd: 'touch', on: false }); await send({ cmd: 'pattern', p: 'none' }); next(res);
+  };
+  // una calibrazione rimasta in memoria non deve influire: si riparte da zero
+  await cmd({ cmd: 'config_set', cfg: { touch: { ok: false } } });
   await cmd({ cmd: 'touch', on: true });
+  let warn = '';
   for (let i = 0; i < targets.length; i++) {
-    card('st_touch', `<p>${esc(u('t_hint'))}</p><p class="big">${i + 1} / 4</p><p class="mut">${esc(u('t_waiting'))}…</p>`, skipBtn());
-    let skipped = false;
-    on('skip', async () => { skipped = true; listeners.clear(); await send({ cmd: 'touch', on: false }); await send({ cmd: 'pattern', p: 'none' }); next('skip'); });
+    card('st_touch', `<p>${esc(u('t_hint'))}</p><p class="big">${i + 1} / 4</p>${warn ? `<p class="bad">${esc(warn)}</p>` : ''}<p class="mut">${esc(u('t_waiting'))}…</p>`,
+      btn('trs', 't_restart', true) + skipBtn());
+    warn = '';
+    let restart = false;
+    on('skip', () => quit('skip'));
+    on('trs', () => { restart = true; listeners.clear(); stTouch(); });
     await cmd({ cmd: 'pattern', p: 'target', x: targets[i][0], y: targets[i][1] });
-    try { const t = await waitFor(evt('touch'), 60000); raw.push(t); } catch (e) { if (!skipped) { next('skip'); } return; }
-    if (skipped) return;
+    let t;
+    try { t = await waitFor(evt('touch'), 60000); } catch (e) { if (!aborted && !restart) quit('skip'); return; }
+    if (aborted || restart) return;
+    // ogni bersaglio e' lontano dagli altri: un tocco vicino a uno precedente e' sicuramente sbagliato
+    if (raw.some(p => Math.hypot(p.x - t.x, p.y - t.y) < 600)) { warn = u('t_far'); i--; continue; }
+    raw.push(t);
   }
-  // calibrazione: capisce se gli assi del touch sono scambiati rispetto allo schermo
-  const dxRawX = Math.abs(raw[1].x - raw[0].x), dxRawY = Math.abs(raw[1].y - raw[0].y);
-  const swap = dxRawY > dxRawX;
+  // i quattro punti devono formare un rettangolo: lati 0-1 e 3-2 lungo un asse, 0-3 e 1-2 lungo l'altro, con lo stesso verso
+  const d = (a, b) => ({ x: raw[b].x - raw[a].x, y: raw[b].y - raw[a].y });
+  const top = d(0, 1), bot = d(3, 2), lef = d(0, 3), rig = d(1, 2);
+  const swap = Math.abs(top.y) > Math.abs(top.x);
+  const main = v => swap ? v.y : v.x, cross = v => swap ? v.x : v.y;
+  const okRect =
+    Math.abs(main(top)) > 3 * Math.abs(cross(top)) && Math.abs(main(bot)) > 3 * Math.abs(cross(bot)) &&
+    Math.abs(cross(lef)) > 3 * Math.abs(main(lef)) && Math.abs(cross(rig)) > 3 * Math.abs(main(rig)) &&
+    Math.sign(main(top)) === Math.sign(main(bot)) && Math.sign(cross(lef)) === Math.sign(cross(rig)) &&
+    Math.abs(main(top)) > 1000 && Math.abs(cross(lef)) > 1000;
+  if (!okRect) {
+    card('st_touch', `<p class="bad">${esc(u('t_bad'))}</p>`, btn('trs', 't_restart') + skipBtn());
+    on('trs', () => stTouch()); on('skip', () => quit('skip'));
+    return;
+  }
   const lin = (rA, rB, sA, sB, size) => { const b = (rB - rA) / (sB - sA); const a = rA - b * sA; return [Math.round(a), Math.round(a + b * (size - 1))]; };
   const avg = (p, q, k) => (raw[p][k] + raw[q][k]) / 2;
   let x0, x1, y0, y1;
@@ -407,41 +496,74 @@ async function stTouch() {
     [y0, y1] = lin(avg(0, 3, 'y'), avg(1, 2, 'y'), m, W - m, W);
     [x0, x1] = lin(avg(0, 1, 'x'), avg(3, 2, 'x'), m, H - m, H);
   }
-  await cmd({ cmd: 'config_set', cfg: { touch: { x0, x1, y0, y1, swap, ok: true, rot: disp.rot } } });
+  // prova libera: le coordinate le calcola la pagina con la calibrazione nuova (stessa formula del firmware)
+  const toScreen = (rx, ry) => {
+    let fx = (rx - x0) / (x1 - x0), fy = (ry - y0) / (y1 - y0);
+    if (swap) [fx, fy] = [fy, fx];
+    return [fx * (W - 1), fy * (H - 1)];
+  };
   await cmd({ cmd: 'pattern', p: 'black' });
   const c = document.createElement('canvas'); c.width = W; c.height = H; c.className = 'scr';
   const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
   card('st_touch', `<p>${esc(u('t_test'))}</p><div id="tc"></div>`, btn('ty', 't_ok') + btn('tr', 't_redo', true) + skipBtn());
   $('tc').appendChild(c);
   const l = m2 => {
-    if (m2.t === 'evt' && m2.d.evt === 'touch' && m2.d.sx !== undefined) {
+    if (m2.t === 'evt' && m2.d.evt === 'touch') {
+      const [sx, sy] = toScreen(m2.d.x, m2.d.y);
       x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, 0, W, H);
-      x.fillStyle = '#f0a030'; x.beginPath(); x.arc(m2.d.sx, m2.d.sy, 7, 0, 7); x.fill();
+      x.fillStyle = '#f0a030'; x.beginPath(); x.arc(sx, sy, 7, 0, 7); x.fill();
     }
   };
   listeners.add(l);
-  const end = async res => { listeners.delete(l); await send({ cmd: 'touch', on: false }); await send({ cmd: 'pattern', p: 'none' }); next(res); };
-  on('ty', () => end('ok'));
+  on('ty', async () => {
+    listeners.delete(l);
+    await cmd({ cmd: 'config_set', cfg: { touch: { x0, x1, y0, y1, swap, ok: true, rot: disp.rot } } });
+    await send({ cmd: 'touch', on: false }); await send({ cmd: 'pattern', p: 'none' }); next('ok');
+  });
   on('tr', () => { listeners.delete(l); stTouch(); });
-  on('skip', () => end('skip'));
+  on('skip', () => quit('skip'));
 }
 
-// --- LED RGB
+// --- LED RGB: un colore alla volta, si salva quali colori si vedono
+const extra = {};
 async function stLed() {
-  card('st_led', `<p><b>${esc(u('led_q'))}</b></p>`, btn('ly', 'yes') + btn('ln', 'no', true) + btn('lr', 'retry', true) + skipBtn());
-  const run = async () => { for (let k = 0; k < 2; k++) for (const c of ['r', 'g', 'b']) { await send({ cmd: 'led', c }); await sleep(700); } await send({ cmd: 'led', c: 'off' }); };
-  run();
-  on('ly', () => next('ok')); on('ln', () => next('fail')); on('lr', run); bindSkip();
+  const cols = ['r', 'g', 'b'], css = { r: '#e33', g: '#3c3', b: '#36f' };
+  let mask = 0, k = 0;
+  const ask = async () => {
+    if (k >= cols.length) {
+      await send({ cmd: 'led', c: 'off' });
+      extra.led_ok = mask;
+      try { await cmd({ cmd: 'config_set', cfg: { hw: { led_ok: mask } } }); } catch (e) {}
+      return next(mask === 7 ? 'ok' : 'fail');
+    }
+    const c = cols[k];
+    await send({ cmd: 'led', c });
+    const seen = cols.slice(0, k).map(x => `${u('led_' + x)} ${mask & (1 << cols.indexOf(x)) ? '✓' : '✗'}`).join(' · ');
+    card('st_led', `<p>${esc(u('led_one'))}</p><p class="big"><span style="color:${css[c]}">●</span> ${esc(u('led_' + c))}</p>${seen ? `<p class="mut">${esc(u('led_res'))} ${esc(seen)}</p>` : ''}`,
+      btn('ly', 'led_see') + btn('ln', 'led_nosee', true) + btn('lb', 'led_blink', true) + skipBtn());
+    on('ly', () => { mask |= 1 << k; k++; ask(); });
+    on('ln', () => { k++; ask(); });
+    on('lb', async () => { for (let i = 0; i < 4; i++) { await send({ cmd: 'led', c: 'off' }); await sleep(300); await send({ cmd: 'led', c }); await sleep(300); } });
+    on('skip', async () => { await send({ cmd: 'led', c: 'off' }); next('skip'); });
+  };
+  ask();
 }
 
 // --- sensore di luce
 async function stLdr() {
-  card('st_ldr', `<p>${esc(u('ldr_hint'))}</p><div class="meter"><div id="lm" style="width:0"></div></div><p id="lres" class="mut"></p>`, skipBtn());
+  card('st_ldr', `<p>${esc(u('ldr_hint'))}</p><div class="meter"><div id="lm" style="width:0"></div></div><p id="lres" class="mut"></p>`, btn('lno', 'ldr_none', true) + skipBtn());
   const vals = [];
   let base = 0, done = false;
   const l = m => {
     if (!(m.t === 'evt' && m.d.evt === 'ldr') || done) return;
-    const v = m.d.v; vals.push(v);
+    const v = m.d.v;
+    if (v < 0) { done = true; listeners.delete(l); send({ cmd: 'ldr', on: false }); $('lres').textContent = u('ldr_absent'); return; }
+    vals.push(v);
+    // circa 3 s di letture tutte uguali o ferme a un estremo: probabilmente il sensore non c'e'
+    if (vals.length === 15) {
+      const mx = Math.max(...vals), mn = Math.min(...vals);
+      if (mx - mn < 12 || mx < 30 || mn > 4065) $('lres').innerHTML = `<span class="bad">${esc(u('ldr_flat'))}</span>`;
+    }
     const lm = $('lm'); if (lm) lm.style.width = Math.min(100, v / 40.95) + '%';
     if (vals.length === 6) base = vals.slice(1).reduce((a, b) => a + b, 0) / 5;
     if (base > 80 && v < base * 0.6) {
@@ -454,6 +576,12 @@ async function stLdr() {
   listeners.add(l);
   await send({ cmd: 'ldr', on: true });
   on('skip', async () => { listeners.delete(l); await send({ cmd: 'ldr', on: false }); next('skip'); });
+  on('lno', async () => {
+    listeners.delete(l); await send({ cmd: 'ldr', on: false });
+    extra.ldr_ok = false;
+    try { await cmd({ cmd: 'config_set', cfg: { hw: { ldr_ok: false } } }); } catch (e) {}
+    next('skip');
+  });
 }
 
 // --- sensori I2C
@@ -465,7 +593,7 @@ async function stSensors() {
   scanFound = r.found;
   const known = scanFound.filter(f => f.model);
   const rows = scanFound.map(f => `<tr><td>0x${f.addr.toString(16).padStart(2, '0')}</td><td>${f.model ? `<b>${esc(f.model)}</b>` : `<span class="mut">${esc(u('sens_unknown'))}</span>`}</td><td class="mut">${esc(f.desc || '')}</td></tr>`).join('');
-  card('st_sensors', scanFound.length ? `<table>${rows}</table>` : `<p class="bad">${esc(u('sens_none'))}</p>`,
+  card('st_sensors', scanFound.length ? `<table>${rows}</table>` : `<p class="bad">${esc(u('sens_none').replace('{sda}', hw.i2c.sda).replace('{scl}', hw.i2c.scl))}</p>`,
     (known.length ? btn('use', 'sens_use') : '') + btn('rs', 'sens_rescan', true) + btn('nx', 'next', true));
   on('rs', stSensors);
   on('nx', () => next(known.length ? 'ok' : 'skip'));
@@ -511,9 +639,18 @@ async function stPreset() {
       <div><label>${esc(u('sample_s'))}</label><input id="ps" type="number" min="1" value="${sel.sample_s}"></div>
       <div><label>${esc(u('log_s'))}</label><input id="pg" type="number" min="1" value="${sel.log_s}"></div>
       <div><label>${esc(u('theme_q'))}</label><select id="pt">${THEMES.map(t => `<option value="${t[0]}"${t[0] === theme ? ' selected' : ''}>${t[1]}</option>`).join('')}</select></div></div>
+      <p class="mut" id="lest"></p>
       ${channels.length ? `<label>${esc(u('ch_names'))}</label><table>${channels.map(c => `<tr><td class="mut">${esc(c.id)}</td><td><input data-ch="${esc(c.id)}" placeholder="${esc(c.name)}"></td></tr>`).join('')}</table>` : ''}`,
       btn('ap', 'apply') + skipBtn());
     document.querySelectorAll('.preset').forEach(e => e.onclick = () => { theme = $('pt').value; sel = presets.find(p => p.id === e.dataset.id); draw(); });
+    // stima della durata del log nella flash: il file ruota al 45% e si tiene anche il precedente
+    const est = () => {
+      const e = $('lest'); if (!e || !hw.fs_kb) return;
+      const line = 22 + 8 * Math.max(1, channels.length), logS = +$('pg').value || sel.log_s;
+      const days = hw.fs_kb * 1024 * 0.9 / line * logS / 86400;
+      e.textContent = u('log_est').replace('{d}', days >= 10 ? Math.round(days) : days.toFixed(1));
+    };
+    $('pg').oninput = est; est();
     on('ap', async () => {
       const ch = {};
       document.querySelectorAll('[data-ch]').forEach(i => { if (i.value.trim()) ch[i.dataset.ch] = { name: i.value.trim() }; });
@@ -603,7 +740,7 @@ async function stDone() {
   card('done_title', `${net}<p>${esc(u('pw_note'))} <b>${esc(finalPass)}</b></p><h3>${esc(u('results'))}</h3><table>${rows}</table>`,
     btn('rep', 'report', true) + btn('dc', 'disconnect', true));
   on('rep', () => {
-    const rep = { date: new Date().toISOString(), hw, results, display: disp, sensors: scanFound, network: netInfo && { mode: netInfo.mode, ip: netInfo.ip, host: netInfo.host } };
+    const rep = { date: new Date().toISOString(), hw, results, checks: extra, display: disp, sensors: scanFound, network: netInfo && { mode: netInfo.mode, ip: netInfo.ip, host: netInfo.host } };
     const b = new Blob([JSON.stringify(rep, null, 2)], { type: 'application/json' });
     const el = document.createElement('a'); el.href = URL.createObjectURL(b); el.download = `${hw.name || 'logger'}_setup.json`; el.click();
   });

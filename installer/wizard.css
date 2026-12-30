@@ -33,3 +33,4 @@ details.log{margin:24px 0}details.log pre{max-height:260px;overflow:auto;backgro
 footer{padding:30px 18px;font-size:.85em}
 .meter{height:14px;background:var(--line);border-radius:7px;overflow:hidden;margin:10px 0}.meter div{height:100%;background:var(--acc);transition:width .2s}
 .preset{border:2px solid var(--line);border-radius:10px;padding:12px;margin:8px 0;cursor:pointer;background:#fff}.preset.on{border-color:var(--acc)}
+details.help{margin-top:12px;font-size:.92em}details.help summary{cursor:pointer;color:inherit;opacity:.85}details.help ol{margin:8px 0 0 18px;padding:0}details.help li{margin:4px 0}

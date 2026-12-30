@@ -35,8 +35,8 @@ void setup() {
   Serial.printf("\n%s %s\n", PRODUCT_NAME, FW_VERSION);
   otaBootCheck();                         // firmware appena aggiornato: conta gli avvii, torna indietro se non parte
 
+  configBegin();                          // prima la configurazione: sceglie il profilo della scheda
   boardBegin();
-  configBegin();
   i2cPowerInit();                         // alimentazione dei sensori, se affidata a un GPIO
   wdBegin();
   i18nBegin();

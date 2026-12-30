@@ -60,6 +60,10 @@ void configToJson(JsonDocument& doc, bool secrets) {
   w["ap_only"] = cfg.ap_only;
   w["static"] = cfg.st_ip; w["ip"] = cfg.ip; w["gw"] = cfg.gw; w["mask"] = cfg.mask; w["dns"] = cfg.dns;
   doc["ntp"] = cfg.ntp; doc["tz"] = cfg.tz;
+  JsonObject hw = doc["hw"].to<JsonObject>();
+  hw["board"] = cfg.board; hw["led_ok"] = cfg.led_ok; hw["ldr_ok"] = cfg.ldr_ok;
+  hw["has_ldr"] = board->ldr >= 0;
+  JsonArray lp = hw["led_pins"].to<JsonArray>(); lp.add(board->led_r); lp.add(board->led_g); lp.add(board->led_b);
   JsonObject i = doc["i2c"].to<JsonObject>();
   i["swap"] = cfg.i2c_swap; i["khz"] = cfg.i2c_khz;
   i["pwr_pin"] = cfg.pwr_pin; i["pwr_high"] = cfg.pwr_high; i["pwr_off_ms"] = cfg.pwr_off_ms;
@@ -110,6 +114,16 @@ bool configFromJson(JsonVariantConst j) {
     if (w["gw"].is<const char*>()) CPYF(cfg.gw, w["gw"]);
     if (w["mask"].is<const char*>()) CPYF(cfg.mask, w["mask"]);
     if (w["dns"].is<const char*>()) CPYF(cfg.dns, w["dns"]);
+  }
+  // la scheda va letta prima di tutto il resto: i pin ammessi dipendono dal profilo
+  JsonVariantConst hw = j["hw"];
+  if (!hw.isNull()) {
+    if (hw["board"].is<const char*>()) {
+      const char* b = hw["board"];
+      if (strcmp(b, cfg.board) && boardSelect(b)) { CPYF(cfg.board, hw["board"]); cfg.pwr_pin = -1; cfg.i2c_swap = false; reboot = true; }
+    }
+    if (hw["led_ok"].is<int>()) cfg.led_ok = hw["led_ok"].as<int>() & 7;
+    if (hw["ldr_ok"].is<bool>()) cfg.ldr_ok = hw["ldr_ok"];
   }
   if (j["ntp"].is<const char*>()) CPYF(cfg.ntp, j["ntp"]);
   if (j["tz"].is<const char*>()) CPYF(cfg.tz, j["tz"]);
@@ -237,7 +251,10 @@ bool configSave() {
 
 void configFactoryReset() {
   LittleFS.remove(CFG_FILE);
+  char b[sizeof(cfg.board)]; strlcpy(b, cfg.board, sizeof(b));   // la scheda e' un dato dell'hardware: resta
   cfg = Config();
+  strlcpy(cfg.board, b, sizeof(cfg.board));
+  if (strcmp(cfg.board, "cyd28")) configSave();
 }
 
 void configBegin() {
