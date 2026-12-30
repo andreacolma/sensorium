@@ -71,9 +71,11 @@ the CYD profile), but:
 - Two display versions exist: E32R28T (ILI9341) and E32R28T-1 (ST7789P3).
   The installer's display step must handle both.
 
-Needs its own profile. I2C must move to the SPI connector (e.g. SDA IO27,
-SCL IO22 is not on a connector, so SCL on IO18/IO23: microSD unusable) —
-to decide. The installer should ask which board it is, with photos of the
+Needs its own profile. Decided: I2C on the SPI connector, SDA IO27 and
+SCL IO18 (or IO23), so the microSD cannot be used on this board (no other
+connector can carry I2C: IO35 is input only, UART is the installer's link).
+The installer says so during setup: logging is limited to the free flash,
+shown as an estimate in days for the chosen interval. The installer should ask which board it is, with photos of the
 back (yellow CYD micro-USB, CYD with two USB ports, orange E32R28T).
 
 ## Order of work
