@@ -26,7 +26,13 @@ among the working LED colours (the firmware has no LED status yet).
   - off: the QR only gives the network and the address, the password is asked as
     usual; safer where others can reach the board; if you forget the password you
     need the recovery procedure or a reinstall
-  Default to decide (suggested: off, chosen consciously in the wizard)
+  Decided: default OFF (field use assumed); ON can be chosen for lab/home use. The
+  wizard presents it as "field (closed)" vs "lab (open)".
+  Lock-out is solved separately, so OFF never strands a beginner: BOOT held 10 s ->
+  confirm with a touch -> a NEW random admin password is generated and shown (text +
+  QR), configuration kept. Deliberate and tamper-evident (the old password stops
+  working), unlike reading the password from the BOOT 2 s QR. The wizard says that
+  the password can always be recovered from the device this way.
 - Display flicker (seen on v0.4.6): the header is cleared and redrawn every second and
   value tiles are cleared before each update. Redraw the header only when the minute,
   WiFi state or page changes; redraw only tiles whose text changed, drawing them in an
