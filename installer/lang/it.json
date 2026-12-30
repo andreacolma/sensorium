@@ -102,7 +102,7 @@
   "palette": "Palette",
   "pal_note": "Se modifichi i colori e salvi, diventa un tema personalizzato. Anteprima in tempo reale su questa pagina.",
   "logo": "Logo",
-  "logo_note": "SVG o PNG, massimo 32 KB. Occupa spazio del log: un SVG è molto più piccolo.",
+  "logo_note": "Personalizza solo questa pagina web: il display mostra sempre l'emblema di Sensorium nei colori della palette. SVG o PNG, massimo 32 KB. Occupa spazio del log: un SVG è molto più piccolo.",
   "logo_up": "Carica logo",
   "logo_reset": "Logo predefinito",
   "license": "Distribuito con licenza Apache 2.0.",

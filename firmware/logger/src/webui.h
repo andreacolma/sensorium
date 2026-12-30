@@ -82,7 +82,7 @@ td input{padding:4px 6px}pre{background:var(--card);padding:12px;border-radius:8
 <details><summary data-t="advanced">Advanced: mirrored display, palette editor, custom logo</summary>
 <label><input type="checkbox" id="c_mirror"> <span data-t="mirror">Mirrored display</span></label>
 <h3 data-t="palette">Palette</h3><p class="mut" data-t="pal_note">Saving changed colours creates a custom theme. Live preview on this page.</p><div class="pal" id="palg"></div>
-<h3 data-t="logo">Logo</h3><p class="mut" data-t="logo_note">SVG or PNG, max 32 KB. It uses log space: SVG is much smaller.</p>
+<h3 data-t="logo">Logo</h3><p class="mut" data-t="logo_note">Customises this web page only: the display always shows the Sensorium emblem in the palette colours. SVG or PNG, max 32 KB. It uses log space: SVG is much smaller.</p>
 <input type="file" id="lgfile" accept=".svg,.png"><button class="b s" onclick="upLogo()" data-t="logo_up">Upload logo</button><button class="b s" onclick="delLogo()" data-t="logo_reset">Default logo</button>
 </details>
 <h3 data-t="i2c">I2C bus</h3><div class="row">
