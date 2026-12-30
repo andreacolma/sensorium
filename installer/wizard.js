@@ -751,7 +751,12 @@ async function stDone() {
     const b = new Blob([JSON.stringify(rep, null, 2)], { type: 'application/json' });
     const el = document.createElement('a'); el.href = URL.createObjectURL(b); el.download = `${hw.name || 'logger'}_setup.json`; el.click();
   });
-  on('dc', async () => { try { readerAbort && readerAbort.abort(); writer && writer.releaseLock(); await port.close(); } catch (e) {} writer = null; port = null; });
+  on('dc', async () => {
+    try { readerAbort && readerAbort.abort(); writer && writer.releaseLock(); await port.close(); } catch (e) {}
+    writer = null; port = null;
+    // si torna alla pagina iniziale, pronta per un'altra scheda
+    $('wiz').hidden = true; $('intro').hidden = false; window.scrollTo(0, 0);
+  });
 }
 
 // ------------------------------------------------------------------ avvio
