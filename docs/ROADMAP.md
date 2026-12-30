@@ -4,6 +4,22 @@ Rough order, not a promise. Items further down are further away.
 
 ## Next (v1 scope)
 
+Installer fixes from the first real-user test (v0.4.1, classic CYD, Windows):
+
+- Touch calibration: a "Start over" button on every target; check each tap
+  (it must land in the expected quadrant and the four points must be spread
+  out), otherwise ask again for that point; save the calibration only after
+  the free test is confirmed. Also a "Reset calibration" command, so a bad
+  calibration stored in memory never survives a redo (seen: after a wrong tap
+  the dot only appeared in the corners, even after reloading)
+- RGB LED: test one colour at a time ("I see it" / "I don't see it") instead
+  of yes/no on the sequence; save which colours work and pick status colours
+  only among them (seen: red never lit, only "Skip" was available)
+- CH340 driver help: when the browser finds no serial port, show a short
+  guide: data cable (not charge-only), Windows Update > Advanced options >
+  Optional updates > Driver updates (WCH CH340), or the WCH driver; macOS
+  and Linux usually need nothing. Native-USB boards (S3) avoid it
+
 - WebSocket live stream (in addition to REST)
 - MQTT + Home Assistant discovery
 - Signed OTA (manual upload from the web page exists since v0.3.2, unsigned), online update, daily update check with privacy-friendly install counting (no IDs)
