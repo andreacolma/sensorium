@@ -95,16 +95,20 @@ static uint16_t xptXfer(uint8_t cmd) {
 
 TouchRaw touchReadRaw() {
   TouchRaw t = { false, 0, 0, 0 };
+  // Comandi con PD=00 (spegnimento tra una conversione e l'altra), come la libreria del produttore e TFT_eSPI:
+  // con PD=01 il controller dell'E32R28T misura la pressione ma restituisce X e Y fissi (~104).
+  // La prima conversione dopo lo spegnimento non e' affidabile: si scarta.
   digitalWrite(board->tp_cs, LOW);
-  uint16_t z1 = xptXfer(0xB1), z2 = xptXfer(0xC1);
+  uint16_t z1 = xptXfer(0xB0), z2 = xptXfer(0xC0);
   int z = (int)z1 + 4095 - (int)z2;
   if (z > 4095) z = 4095;
   if (z1 > 60 && z > 400) {
+    xptXfer(0xD0); xptXfer(0x90);
     uint32_t sx = 0, sy = 0;
-    for (int i = 0; i < 4; i++) { sx += xptXfer(0xD1); sy += xptXfer(0x91); }
+    for (int i = 0; i < 4; i++) { sx += xptXfer(0xD0); sy += xptXfer(0x90); }
     t.x = sx / 4; t.y = sy / 4; t.z = z; t.down = true;
   }
-  xptXfer(0x90);  // power down
+  xptXfer(0x90);  // ultima conversione con PD=00: il controller resta spento
   digitalWrite(board->tp_cs, HIGH);
   return t;
 }

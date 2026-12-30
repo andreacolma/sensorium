@@ -1,10 +1,10 @@
 {
   "name": "Sensorium-net",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "home_assistant_domain": "",
   "new_install_prompt_erase": true,
   "new_install_improv_wait_time": 0,
   "builds": [
-    { "chipFamily": "ESP32", "parts": [ { "path": "firmware/sensorium-esp32-net-0.4.5.bin", "offset": 0 } ] }
+    { "chipFamily": "ESP32", "parts": [ { "path": "firmware/sensorium-esp32-net-0.4.6.bin", "offset": 0 } ] }
   ]
 }
