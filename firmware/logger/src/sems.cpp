@@ -82,7 +82,9 @@ static int request(const char* method, const String& url, const String& body, bo
   http.setTimeout(15000);
   if (!http.begin(client, url)) return -1;
   http.addHeader("Accept", "application/json, text/plain, */*");
-  http.addHeader("User-Agent", SEMS_UA);
+  // HTTPClient scarta in silenzio un header "User-Agent" aggiunto a mano (manderebbe "ESP32HTTPClient",
+  // che SEMS+ rifiuta con il codice 100004): va impostato cosi'
+  http.setUserAgent(SEMS_UA);
   if (body.length() || login) http.addHeader("Content-Type", "application/json");
   if (login) {
     http.addHeader("Origin", "https://semsplus.goodwe.com");
