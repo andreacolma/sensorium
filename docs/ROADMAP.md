@@ -32,6 +32,15 @@ among the working LED colours (the firmware has no LED status yet).
   USB serial link from the installer ("Reset admin password", configuration kept):
   whoever has USB access can reflash the board anyway, so this adds no new risk.
   The wizard says this clearly when "closed" is chosen.
+- Setup summary PDF at the end of the installer, to keep with the device: name,
+  board, firmware version and variant, date, network (SSID, IP, .local name),
+  admin user and password, AP name and password, QR codes (AP WiFi, page address,
+  plus admin login when the BOOT QR is "open"), hardware check results, sensors
+  found, field/lab choice. Built in the browser, nothing is uploaded. Simplest
+  route: a print-styled page and the browser's "Save as PDF" (no library); jsPDF
+  only if a direct download is needed. Big notice "contains passwords: keep it
+  safe". The home WiFi password is not printed by default. Keeps the JSON report
+  for support
 - Display flicker (seen on v0.4.6): the header is cleared and redrawn every second and
   value tiles are cleared before each update. Redraw the header only when the minute,
   WiFi state or page changes; redraw only tiles whose text changed, drawing them in an
