@@ -10,22 +10,25 @@ Install it from the browser, plug in your sensors, and get live values, 24 h cha
 ## What it does
 
 - **Browser install** (Chrome/Edge, Web Serial): no IDE needed.
-- **Guided hardware check**: display (colours, orientation, controller), backlight, touch calibration, RGB LED, light sensor, I2C sensors with live values.
-- **Sensor auto-detection** on the CN1 connector (GND, IO22, IO27, 3.3V) with suggested settings.
+- **Guided hardware check**: board choice, display (colours, orientation, controller), backlight, touch calibration (with tap checks and "start over"), RGB LED colour by colour, light sensor (or "there is none"), I2C sensors with live values, WiFi (also extra networks), BOOT access mode. At the end: a JSON report and a **printable summary** (A4 / PDF) with passwords and QR codes to keep with the device.
+- **Sensor auto-detection** on the I²C connector (CN1 on the CYD, see *Wiring* for other boards) with suggested settings.
 - **Display**: auto-rotating pages, tap to change page. Layouts: live values + chart (default), 2 or 3 charts per page, or values then one chart per page.
 - **Charts in the web page**: all channels stacked on the same time axis with a shared cursor, to spot correlations; last 24 h, whole log, or log + archive. The 24 h history is rebuilt from the log after a reboot.
 - **Logging** to internal flash: CSV with timestamps, Excel-friendly export (`;` and decimal comma).
 - **Web page** on the device: dashboard, charts, log download, settings, channel calibration and thresholds, config export/import.
 - **Works offline**: access point mode with captive portal, time taken from your phone or browser.
+- **Several WiFi networks**: up to 3 extra networks besides the main one; the device joins the strongest one available and looks again after 20 s offline.
+- **BOOT button access screen**: hold BOOT 1.5–5 s and release; the display shows a QR to join the device network, then one with the page address. Two modes, chosen in the installer and in the settings: **field (closed, default)** shows only network and address; **lab (open)** also shows the admin password. The device network has its own password, separate from the admin one.
+- **Forgotten admin password**: reset only over USB from the installer start page (settings and data kept). There is no reset from the device buttons.
 - **REST API** (`/api/v1/...`) and a documented serial protocol (`docs/PROTOCOL.md`).
 - Five colour themes (Prezioso by default, Ambra, Platino, Rame, Mono) plus a palette editor; custom logo upload (SVG/PNG, max 32 KB).
-- Display rotation 0/90/180/270° (and mirrored), touch calibration from the setup, from the web page or by holding BOOT for 3 s.
-- **Network sources** ("net" firmware variant): besides I²C sensors, channels can come from the network. First one: **GoodWe SEMS+** (cloud, read-only), one account and up to 4 plants (e.g. an installer): PV, house load, grid, battery power and charge, today's energy totals and energy independence. Paste the address of a plant page from semsplus.goodwe.com and the plant ID is found automatically. Unofficial API, may change without notice. Logging in from the device closes the SEMS+ web page session; the phone app is not affected. The password is stored only as the hash the portal expects.
+- Display rotation 0/90/180/270° (and mirrored), touch calibration from the setup, from the web page or by holding BOOT for 6 s. Flicker-free updates (changed parts drawn off-screen).
+- **Network sources** ("net" firmware variant): besides I²C sensors, channels can come from the network. First one: **GoodWe SEMS+** (cloud, read-only), one account and up to 4 plants (e.g. an installer): PV, house load, grid, battery power and charge, today's energy totals and energy independence. Paste the address of a plant page from semsplus.goodwe.com and the plant ID is found automatically. A *Test login* button shows the portal's answer right away. Unofficial API, may change without notice. Logging in from the device closes the SEMS+ web page session; the phone app is not affected. The password is stored only as the hash the portal expects.
 - **Two firmware variants**: *standard* (sensors only, smaller) and *net* (with network sources). Choose in the installer; switching between them by web update keeps settings and log. Building from the Arduino IDE gives the *net* variant; `-DSENSORIUM_SEMS=0` gives the standard one.
 - **Firmware update from the web page** (System tab): upload the `-ota.bin` file. Only Sensorium firmware for the same board is accepted; settings and log are kept. If the new firmware reboots more than 3 times within 90 s of starting, the device goes back to the previous one. Signed updates are planned.
 - English by default; one extra language file can be loaded (Italian included).
 
-### Supported sensors (v0.1)
+### Supported sensors
 
 | Family | Chips | Notes |
 |---|---|---|
@@ -72,6 +75,10 @@ understand. It does not switch anything on or off.
 
 ## Hardware support
 
+- **LCDWiki E32R28T / E32R28T-1** (orange, USB-C only, "2.8\" LCD Display
+  ESP32-32E" on the back): chosen in the installer. No light sensor and no
+  I²C connector: sensors go on the SPI connector (see *Wiring*), so the
+  microSD cannot be used and the log stays in the internal flash.
 - **ESP32-2432S028R (CYD 2.8")**, both versions: the original with micro-USB
   (ILI9341) and the newer one with micro-USB **and** USB-C (usually ST7789,
   inverted colours). The display controller is detected at runtime, and the
@@ -162,11 +169,15 @@ CN1 pin order is GND, IO22, IO27, 3.3V. Default: **SDA = IO27, SCL = IO22**. If 
 
 Do **not** use the pin labelled IO21 on the P3 connector for I2C: on most CYD boards it drives the display backlight.
 
+**LCDWiki E32R28T**: no I²C connector. Use the SPI connector: **SDA = IO27** (marked CS), **SCL = IO18** (marked SCK), and 3.3V / GND from the 3-pin port (3.3V, IO35, GND). The microSD shares those pins and cannot be used.
+
 ## Stuck sensors, sensor power and watchdog
 
 Every sensor is checked on each sample: *ok*, *error* (answers but the data is wrong) or *missing* (does not answer at its address). A failing sensor is recovered in steps: bus unlock (9 clocks + STOP) and driver re-init, twice; then, if a **power pin** is configured, all sensors are switched off and on (at most once a minute). SDA and SCL are held low while the power is off, so the sensors are not half-powered through the pull-ups.
 
-Power pin options on the CYD 2.8": GPIO4, 16 or 17 (the RGB LED pins: solder a wire to the LED side, that colour of the LED is then unused) or GPIO1 (TX: the serial port is then disabled). A GPIO can supply a few mA, enough for most I2C sensor boards; for more, drive a P-MOSFET.
+Network sources (SEMS+) show *waiting* until their first data arrives, with the reason next to them; they are not counted as errors and do not trigger the data watchdog.
+
+Power pin options on the CYD 2.8": GPIO4, 16 or 17 (on the E32R28T: GPIO22, 16 or 17) (the RGB LED pins: solder a wire to the LED side, that colour of the LED is then unused) or GPIO1 (TX: the serial port is then disabled). A GPIO can supply a few mA, enough for most I2C sensor boards; for more, drive a P-MOSFET.
 
 The **watchdog** (off by default) restarts the board if no sensor gives valid data for N minutes, or if the configured WiFi stays down for N minutes. It is separate from the internal hang watchdog, which is always on.
 
