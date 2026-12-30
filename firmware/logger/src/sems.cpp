@@ -144,6 +144,7 @@ static bool login() {
   if (code != 200 || !codeOk(d["code"]) || d["data"].isNull()) {
     char m[96]; describeReply(m, sizeof(m), "login refused", code, d);
     setStatus(m);
+    xSemaphoreTake(mtx, portMAX_DELAY); strlcpy(accStatus, m, sizeof(accStatus)); xSemaphoreGive(mtx);
     return false;
   }
   tokenObj = ""; serializeJson(d["data"], tokenObj);   // l'oggetto data, come JSON, e' l'header Token
@@ -305,10 +306,18 @@ void semsToJson(JsonObject o) {
 }
 
 // prova di login dalla pagina web: non tocca la sessione del task (che, se sostituita, rifa' il login da solo)
-bool semsTestLogin(const char* account, const char* password, char* out, size_t n) {
+bool semsTestLogin(const char* account, const char* password, char* out, size_t n, char* fp, size_t fpn) {
   char pwd[48];
   if (password && password[0]) semsPasswordToPwd(password, pwd, sizeof(pwd));
   else strlcpy(pwd, cfg.sems.pwd, sizeof(pwd));
+  // impronta per la diagnosi: prime 6 cifre dell'MD5 della password (non basta a ricostruirla)
+  if (fpn) {
+    fp[0] = 0;
+    size_t ol = 0; uint8_t dec[40];
+    if (pwd[0] && mbedtls_base64_decode(dec, sizeof(dec) - 1, &ol, (const uint8_t*)pwd, strlen(pwd)) == 0 && ol >= 6) {
+      dec[6] = 0; strlcpy(fp, (const char*)dec, fpn);
+    }
+  }
   const char* acc = (account && account[0]) ? account : cfg.sems.account;
   if (!acc[0] || !pwd[0]) { strlcpy(out, "account or password missing", n); return false; }
   if (time(nullptr) < 1700000000) { strlcpy(out, "the clock is not set yet (NTP)", n); return false; }
@@ -333,7 +342,7 @@ void semsBegin() {}
 bool semsGet(uint8_t, float*, uint32_t&, uint32_t&) { return false; }
 void semsToJson(JsonObject o) { o["available"] = false; }
 void semsPasswordToPwd(const char*, char* out, size_t outLen) { if (outLen) out[0] = 0; }
-bool semsTestLogin(const char*, const char*, char* out, size_t n) { strlcpy(out, "not available in this firmware", n); return false; }
+bool semsTestLogin(const char*, const char*, char* out, size_t n, char* fp, size_t fpn) { strlcpy(out, "not available in this firmware", n); if (fpn) fp[0] = 0; return false; }
 void semsPlantStatus(uint8_t, char* out, size_t n) { if (n) out[0] = 0; }
 
 #endif

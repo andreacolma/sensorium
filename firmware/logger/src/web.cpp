@@ -13,6 +13,7 @@
 #include "sems.h"
 #include <WebServer.h>
 #include <LittleFS.h>
+#include <sys/time.h>
 
 static WebServer server(80);
 bool requestTouchCal = false;     // eseguita dal loop principale, non dentro la richiesta HTTP
@@ -150,9 +151,11 @@ static void hConfigExport() {
 static void hSemsTest() {
   if (!requireAuth()) return;
   JsonDocument in; parseBody(in);
-  char m[96];
-  bool ok = semsTestLogin(in["account"] | "", in["pass"] | "", m, sizeof(m));
-  JsonDocument d; d["ok"] = ok; d["msg"] = m;
+  char m[96], fp[8];
+  bool ok = semsTestLogin(in["account"] | "", in["pass"] | "", m, sizeof(m), fp, sizeof(fp));
+  struct timeval tv; gettimeofday(&tv, nullptr);
+  JsonDocument d; d["ok"] = ok; d["msg"] = m; d["fp"] = fp;
+  d["dev_ms"] = (double)tv.tv_sec * 1000.0 + tv.tv_usec / 1000;
   sendJson(d);
 }
 

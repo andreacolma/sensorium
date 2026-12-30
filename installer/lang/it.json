@@ -182,6 +182,7 @@
   "sems_test": "Prova login",
   "wifi_more": "Altre reti Wi-Fi (si collega alla più forte disponibile)",
   "wifi_add": "Aggiungi rete",
-  "wifi_more_note": "L'IP statico vale solo per la rete principale; le altre usano DHCP."
+  "wifi_more_note": "L'IP statico vale solo per la rete principale; le altre usano DHCP.",
+  "clock_off": "scarto orologio"
  }
 }
