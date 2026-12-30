@@ -12,6 +12,10 @@ detection, flash log duration estimate, help for cables and the CH340 driver.
 Still open: photos of the boards in the installer, status colours chosen
 among the working LED colours (the firmware has no LED status yet).
 
+- Display flicker (seen on v0.4.6): the header is cleared and redrawn every second and
+  value tiles are cleared before each update. Redraw the header only when the minute,
+  WiFi state or page changes; redraw only tiles whose text changed, drawing them in an
+  off-screen sprite (~30 KB, freed after) and pushing it in one go
 - Multi-SSID from the installer too (v0.4.3 has it in the web page: up to 3 extra
   networks, strongest one joined, rescan after 20 s offline)
 - WebSocket live stream (in addition to REST)
