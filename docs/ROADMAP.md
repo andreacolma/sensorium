@@ -16,23 +16,22 @@ among the working LED colours (the firmware has no LED status yet).
   AP if it is not running): a standard WiFi QR (WIFI:T:WPA;S:...;P:...;;) that phones
   join directly, then a second QR with the page address and the admin login. One QR
   cannot both join a network and open a page. Physical access shows the admin
-  password. The screen closes by itself after 60 s or on a touch. Must not clash with
-  BOOT 10 s recovery.
+  password. The screen closes by itself after 60 s or on a touch.
   Option "show the admin password in the BOOT QR" (on/off) in the web settings AND as a
   step of the installer wizard, with both sides explained:
   - on: anyone with the board in hand gets full access in seconds, handy for
     yourself, family, a lab or the field; risk: in a shared or public place
     whoever can press BOOT can change settings, read data and the stored passwords
   - off: the QR only gives the network and the address, the password is asked as
-    usual; safer where others can reach the board; if you forget the password you
-    need the recovery procedure or a reinstall
+    usual; safer where others can reach the board; if you forget the password it
+    can only be reset over USB (installer), nothing on the device itself
   Decided: default OFF (field use assumed); ON can be chosen for lab/home use. The
   wizard presents it as "field (closed)" vs "lab (open)".
-  Lock-out is solved separately, so OFF never strands a beginner: BOOT held 10 s ->
-  confirm with a touch -> a NEW random admin password is generated and shown (text +
-  QR), configuration kept. Deliberate and tamper-evident (the old password stops
-  working), unlike reading the password from the BOOT 2 s QR. The wizard says that
-  the password can always be recovered from the device this way.
+  Closed means closed: no password recovery from the device (no BOOT long press),
+  otherwise "closed" would mean nothing. A forgotten password is reset only over the
+  USB serial link from the installer ("Reset admin password", configuration kept):
+  whoever has USB access can reflash the board anyway, so this adds no new risk.
+  The wizard says this clearly when "closed" is chosen.
 - Display flicker (seen on v0.4.6): the header is cleared and redrawn every second and
   value tiles are cleared before each update. Redraw the header only when the minute,
   WiFi state or page changes; redraw only tiles whose text changed, drawing them in an
@@ -249,8 +248,9 @@ revocable by the owner.
 - Crypto: one key pair per device and per maintainer (ECDSA P-256, mbedTLS on
   the ESP32), same code as signed OTA.
 - On-device access log: who logged in (role, local or remote, time).
-- Recovery without backdoors: BOOT held 10 s shows the password on the display;
-  per-device recovery code shown once at setup; optional owner key
+- Recovery without backdoors: no recovery from the device buttons (see the BOOT QR
+  item: closed means closed); reset over USB from the installer; per-device recovery
+  code shown once at setup; optional owner key
   (challenge signed with the owner's private key), sharing the signing code
   with signed OTA.
 
