@@ -9,7 +9,7 @@ choice in the installer (CYD and LCDWiki E32R28T profiles), touch calibration
 with "Start over", tap checks and saving only after the free test (also on the
 device), per-colour LED test saved in the config, "no light sensor" answer and
 detection, flash log duration estimate, help for cables and the CH340 driver.
-Still open: photos of the boards in the installer, status colours chosen
+Still open: photos of the boards in the installer (for now the board step identifies them by the code and silkscreen printed on the back; photos only of boards we own), status colours chosen
 among the working LED colours (the firmware has no LED status yet).
 
 - BOOT held 2 s: show on the display how to reach the device in AP mode (starting the
