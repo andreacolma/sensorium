@@ -51,7 +51,9 @@ required" line wraps instead of being cut off.
     opens the list of the named events as big buttons (cancel included); with a
     single event defined it marks it directly. Touches elsewhere work as usual.
     Optional external button on a free GPIO (e.g. IO35 on the E32R28T port or
-    on the CYD): a press does the same as the touch area. A short confirmation
+    on the CYD): a press does the same as the touch area. The on-screen area is
+    a separate option: with a GPIO button it can be turned off (marks only from
+    the button), so the screen stays clean. A short confirmation
     on screen with "undo" for 10 s. The mark is written in the log (CSV column
     "event") and drawn as a vertical line on the display and web charts; also
     from the web page/API and, later, from the apps and external buttons (same
