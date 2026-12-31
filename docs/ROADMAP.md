@@ -45,9 +45,13 @@ required" line wraps instead of being cut off.
     "About" section (version, uptime, credits, link to the project page)
   - alarm beep from the speaker: optional, adjustable volume
   - event marks: up to 5 events with custom names, edited in the web page
-    (e.g. "window opened", "resin changed", "photo"). Long press on the display
-    opens a list of the named events as big buttons (cancel included); with a
-    single event defined the long press marks it directly. A short confirmation
+    (e.g. "window opened", "resin changed", "photo"). When at least one event is
+    defined, a marked touch area appears in a corner of every page (an "!" in a
+    circle, drawn with lines: no image in memory); a press of about 1 s there
+    opens the list of the named events as big buttons (cancel included); with a
+    single event defined it marks it directly. Touches elsewhere work as usual.
+    Optional external button on a free GPIO (e.g. IO35 on the E32R28T port or
+    on the CYD): a press does the same as the touch area. A short confirmation
     on screen with "undo" for 10 s. The mark is written in the log (CSV column
     "event") and drawn as a vertical line on the display and web charts; also
     from the web page/API and, later, from the apps and external buttons (same
