@@ -27,3 +27,4 @@ void histSeed();                 // ricarica le ultime 24 h dal CSV (all'avvio)
 
 // copia del file con conversione per Excel italiano (; e virgola decimale)
 bool logStream(Print& out, bool old, bool excel);
+bool logStreamSince(Print& out, bool old, uint32_t since);

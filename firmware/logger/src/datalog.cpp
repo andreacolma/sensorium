@@ -189,6 +189,23 @@ size_t logSize() {
   return s;
 }
 
+// solo le righe dall'istante "since" (epoch) in poi, piu' le intestazioni: per la sincronizzazione delle app
+bool logStreamSince(Print& out, bool old, uint32_t since) {
+  File f = LittleFS.open(old ? LOG_OLD : LOG_FILE, "r");
+  if (!f) return false;
+  char line[512];
+  while (f.available()) {
+    size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
+    line[n] = 0;
+    feedLoopWDT();
+    if (!n) continue;
+    bool header = !isdigit((unsigned char)line[0]);
+    if (header || strtoul(line, nullptr, 10) >= since) { out.write((const uint8_t*)line, n); out.write('\n'); }
+  }
+  f.close();
+  return true;
+}
+
 bool logStream(Print& out, bool old, bool excel) {
   File f = LittleFS.open(old ? LOG_OLD : LOG_FILE, "r");
   if (!f) return false;

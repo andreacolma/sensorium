@@ -63,7 +63,13 @@ required" line wraps instead of being cut off.
     use-case icons (image memory taken from the log), hidden tribute (only if
     agreed with the band)
 
-- WebSocket live stream (in addition to REST)
+- Companion apps, phase 1 (in the sources, next build): mDNS discovery with TXT
+  records, /api/v1/info with API version and capabilities, pairing with the admin
+  password -> per-app token (max 4, revocable in the web page), live stream
+  (Server-Sent Events), incremental log sync (?since=epoch). See docs/APP-API.md.
+  Decided: BLE only on ESP32-S3 boards; classic ESP32 boards use WiFi only.
+  Event marks API when the events are implemented
+- WebSocket live stream (in addition to REST; SSE already covers the apps)
 - MQTT + Home Assistant discovery
 - Signed OTA (manual upload from the web page exists since v0.3.2, unsigned), online update, daily update check with privacy-friendly install counting (no IDs)
 - microSD logging (optional)

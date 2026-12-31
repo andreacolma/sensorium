@@ -85,6 +85,7 @@ void loop() {
     logAccumulate();
     protoOnSample();
     uiNotifyData();
+    webStreamSample();
   }
   time_t now = time(nullptr);
   if (now != lastSec) {

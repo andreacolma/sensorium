@@ -11,6 +11,10 @@
 #include "i18n.h"
 #include "theme.h"
 #include "sems.h"
+#include "tokens.h"
+#include "board.h"
+#include "features.h"
+#include "version.h"
 #include <WebServer.h>
 #include <LittleFS.h>
 #include <sys/time.h>
@@ -38,6 +42,9 @@ static void sendJson(JsonDocument& d, int code = 200) {
 
 static bool requireAuth() {
   if (server.authenticate("admin", adminPass)) return true;
+  // app abbinate: "Authorization: Bearer <token>"
+  String a = server.header("Authorization");
+  if (a.startsWith("Bearer ") && tokensCheck(a.c_str() + 7)) return true;
   // niente WWW-Authenticate: il login lo gestisce la pagina, senza la finestra nativa del browser
   server.send(401, "application/json", "{\"error\":\"auth\"}");
   return false;
@@ -63,6 +70,93 @@ static void hState() {
 }
 
 static void hHw() { JsonDocument d; hwToJson(d); sendJson(d); }
+
+// --- API per le app (WiFi). Versione dell'API separata da quella del firmware: l'app si adatta a "api" e "caps".
+#define APP_API 1
+static void hInfo() {
+  JsonDocument d;
+  d["api"] = APP_API;
+  d["product"] = PRODUCT_NAME; d["fw"] = FW_VERSION; d["variant"] = FW_VARIANT;
+  d["id"] = (const char*)deviceId; d["name"] = cfg.name;
+  d["board"] = board->id; d["board_name"] = board->name;
+  d["time"] = (uint32_t)time(nullptr); d["uptime"] = millis() / 1000;
+  d["sample_s"] = cfg.sample_s;
+  JsonObject c = d["caps"].to<JsonObject>();
+  c["stream"] = true;        // /api/v1/stream (Server-Sent Events)
+  c["log_since"] = true;     // /api/v1/log.csv?since=<epoch>
+  c["history"] = true;       // /api/v1/history
+  c["pair"] = true;          // /api/v1/pair + token
+  c["events"] = false;       // eventi segnati: in arrivo
+  c["ble"] = false;          // BLE solo sulle schede ESP32-S3
+  c["sems"] = SENSORIUM_SEMS ? true : false;
+  channelsToJson(d["ch"].to<JsonArray>());
+  sendJson(d);
+}
+
+// abbinamento: password di amministrazione -> token personale per l'app. Dopo 5 errori, 60 s di pausa.
+static uint8_t pairFails = 0;
+static uint32_t pairBlockUntil = 0;
+static void hPair() {
+  if (pairBlockUntil && (int32_t)(millis() - pairBlockUntil) < 0) { server.send(429, "application/json", "{\"error\":\"wait\"}"); return; }
+  JsonDocument in; parseBody(in);
+  const char* pw = in["pass"] | "";
+  if (strcmp(pw, adminPass) != 0) {
+    if (++pairFails >= 5) { pairFails = 0; pairBlockUntil = millis() + 60000; }
+    server.send(401, "application/json", "{\"error\":\"auth\"}");
+    return;
+  }
+  pairFails = 0;
+  String t = tokensAdd(in["name"] | "app");
+  if (!t.length()) { server.send(409, "application/json", "{\"error\":\"full\"}"); return; }
+  JsonDocument d; d["token"] = t; d["id"] = (const char*)deviceId; d["name"] = cfg.name;
+  sendJson(d);
+}
+
+static void hTokens() {
+  if (!requireAuth()) return;
+  JsonDocument d; tokensToJson(d["apps"].to<JsonArray>()); d["max"] = TOK_MAX;
+  sendJson(d);
+}
+
+static void hTokenRevoke() {
+  if (!requireAuth()) return;
+  JsonDocument in; parseBody(in);
+  bool ok = tokensRevoke(in["i"] | -1);
+  server.send(ok ? 200 : 404, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"not found\"}");
+}
+
+// dati in tempo reale (Server-Sent Events): la connessione resta aperta e riceve un messaggio a ogni campione.
+// Il server web resta libero: si tiene una copia della connessione, il server rilascia la sua.
+#define SSE_MAX 3
+static NetworkClient sse[SSE_MAX];
+static uint32_t sseLastPing = 0;
+static void hStream() {
+  int slot = -1;
+  for (int i = 0; i < SSE_MAX; i++) if (!sse[i].connected()) { sse[i].stop(); slot = i; break; }
+  if (slot < 0) { server.send(503, "application/json", "{\"error\":\"busy\"}"); return; }
+  NetworkClient c = server.client();
+  c.print("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n"
+          "Connection: keep-alive\r\nAccess-Control-Allow-Origin: *\r\n\r\nretry: 5000\n\n");
+  c.setTimeout(1);
+  sse[slot] = c;
+}
+
+void webStreamSample() {
+  bool any = false;
+  for (auto& c : sse) if (c.connected()) { any = true; break; }
+  if (!any) return;
+  JsonDocument d;
+  d["t"] = (uint32_t)time(nullptr);
+  channelsToJson(d["ch"].to<JsonArray>());
+  String s = "event: data\ndata: "; serializeJson(d, s); s += "\n\n";
+  for (auto& c : sse) if (c.connected() && c.print(s) != s.length()) c.stop();
+}
+
+static void sseLoop() {
+  if (millis() - sseLastPing < 15000) return;
+  sseLastPing = millis();
+  for (auto& c : sse) if (c.connected() && c.print(": ping\n\n") == 0) c.stop();
+}
 
 // /api/v1/history?ch=<id>  -> un canale
 // /api/v1/history          -> tutti i canali dello storico, per i grafici affiancati
@@ -107,6 +201,16 @@ static void hHistory() {
 static void hLogCsv() {
   bool old = server.arg("f") == "old";
   bool excel = server.hasArg("x");
+  if (server.hasArg("since")) {     // sincronizzazione delle app: solo i dati nuovi
+    if (!LittleFS.exists(old ? LOG_OLD : LOG_FILE)) { server.send(404, "text/plain", "no log"); return; }
+    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    server.send(200, "text/csv", "");
+    ChunkPrint cp;
+    logStreamSince(cp, old, strtoul(server.arg("since").c_str(), nullptr, 10));
+    cp.flush();
+    server.sendContent("");
+    return;
+  }
   if (!LittleFS.exists(old ? LOG_OLD : LOG_FILE)) { server.send(404, "text/plain", "no log"); return; }
   String fn = String("attachment; filename=\"") + cfg.name + (old ? "_archive" : "") + (excel ? "_excel" : "") + ".csv\"";
   server.sendHeader("Content-Disposition", fn);
@@ -310,6 +414,11 @@ void webBegin() {
   server.on("/", HTTP_GET, hRoot);
   server.on("/api/v1/state", HTTP_GET, hState);
   server.on("/api/v1/hw", HTTP_GET, hHw);
+  server.on("/api/v1/info", HTTP_GET, hInfo);
+  server.on("/api/v1/pair", HTTP_POST, hPair);
+  server.on("/api/v1/apps", HTTP_GET, hTokens);
+  server.on("/api/v1/apps/revoke", HTTP_POST, hTokenRevoke);
+  server.on("/api/v1/stream", HTTP_GET, hStream);
   server.on("/api/v1/history", HTTP_GET, hHistory);
   server.on("/api/v1/log.csv", HTTP_GET, hLogCsv);
   server.on("/api/v1/log/clear", HTTP_POST, hLogClear);
@@ -337,9 +446,11 @@ void webBegin() {
     else server.send(404, "text/plain", "not found");
   });
   server.begin();
+  tokensBegin();
 }
 
 void webLoop() {
   server.handleClient();
+  sseLoop();
   if (pendingReboot && millis() > rebootAt) ESP.restart();
 }

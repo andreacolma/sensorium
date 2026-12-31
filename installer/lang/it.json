@@ -196,6 +196,11 @@
   "acc_field": "Campo (chiuso)",
   "acc_field_note": "I QR danno solo la rete della scheda e l'indirizzo; la password di amministrazione viene chiesta come al solito. Più sicuro dove altre persone possono raggiungere la scheda. Una password dimenticata si reimposta solo via USB con l'installer.",
   "acc_lab": "Laboratorio (aperto)",
-  "acc_lab_note": "Sul display compare anche la password di amministrazione. Chi ha la scheda in mano ottiene l'accesso completo in pochi secondi: comodo in casa o in laboratorio; rischioso dove altri possono premere BOOT (potrebbero cambiare le impostazioni ed esportare le password salvate)."
+  "acc_lab_note": "Sul display compare anche la password di amministrazione. Chi ha la scheda in mano ottiene l'accesso completo in pochi secondi: comodo in casa o in laboratorio; rischioso dove altri possono premere BOOT (potrebbero cambiare le impostazioni ed esportare le password salvate).",
+  "apps_h": "App abbinate",
+  "apps_note": "App del telefono abbinate a questo dispositivo (Wi-Fi). Revocane una se un telefono è perso o non più usato: dovrà abbinarsi di nuovo con la password di amministrazione.",
+  "apps_revoke": "Revoca",
+  "apps_none": "Nessuna app abbinata.",
+  "apps_confirm": "Revocare questa app?"
  }
 }
