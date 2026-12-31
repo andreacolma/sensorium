@@ -27,8 +27,9 @@ required" line wraps instead of being cut off.
 
 - Display idle: after N minutes without touches (0 = never) the backlight goes
   off or down to a set % (choice: off / dim to X%). The first touch only wakes
-  the display, it does not change page; BOOT also wakes it. Suggested: wake up
-  by itself when a channel enters warning/alarm (option). Settings in the web
+  the display, it does not change page; BOOT also wakes it. Decided: option
+  "wake on warning/alarm" (the display turns on by itself and shows the page with
+  that channel when a channel enters warning or alarm). Settings in the web
   page (Display) and in the installer presets. Page lock already exists:
   "Page every (s)" = 0 keeps the current page (touch still changes it)
 
