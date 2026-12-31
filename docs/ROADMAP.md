@@ -33,6 +33,30 @@ required" line wraps instead of being cut off.
   page (Display) and in the installer presets. Page lock already exists:
   "Page every (s)" = 0 keeps the current page (touch still changes it)
 
+- Experience details (decided 2026-12-31):
+  - display: trend arrow next to each value (last 10-15 min); today's min/max
+    under the value; "big value" page (one channel full screen); night dimming
+    by time window (useful on boards without a light sensor); progress bar on
+    the display during web OTA updates (no other toasts)
+  - status page can be left out of the page rotation (option)
+  - web page: title and favicon with the device name and palette; "?" help next
+    to the less obvious settings (gain/offset, thresholds, watchdog...); clear
+    placeholders ("waiting for the first data", "device not reachable for 2 min");
+    "About" section (version, uptime, credits, link to the project page)
+  - alarm beep from the speaker: optional, adjustable volume
+  - event marks: up to 5 events with custom names, edited in the web page
+    (e.g. "window opened", "resin changed", "photo"). Long press on the display
+    opens a list of the named events as big buttons (cancel included); with a
+    single event defined the long press marks it directly. A short confirmation
+    on screen with "undo" for 10 s. The mark is written in the log (CSV column
+    "event") and drawn as a vertical line on the display and web charts; also
+    from the web page/API and, later, from the apps and external buttons (same
+    idea as "mark" on the dive recorder)
+  - not doing: tap ripple (MCU load), animated boot (memory, boots in a moment),
+    installable web app (native apps planned), chart image download (in the apps),
+    use-case icons (image memory taken from the log), hidden tribute (only if
+    agreed with the band)
+
 - WebSocket live stream (in addition to REST)
 - MQTT + Home Assistant discovery
 - Signed OTA (manual upload from the web page exists since v0.3.2, unsigned), online update, daily update check with privacy-friendly install counting (no IDs)
