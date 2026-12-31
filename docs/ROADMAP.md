@@ -25,6 +25,13 @@ setup screen, with BOOT and in the summary.
 Fixed after v0.5.0 (in the next build): on the BOOT access screen the "admin password
 required" line wraps instead of being cut off.
 
+- Display idle: after N minutes without touches (0 = never) the backlight goes
+  off or down to a set % (choice: off / dim to X%). The first touch only wakes
+  the display, it does not change page; BOOT also wakes it. Suggested: wake up
+  by itself when a channel enters warning/alarm (option). Settings in the web
+  page (Display) and in the installer presets. Page lock already exists:
+  "Page every (s)" = 0 keeps the current page (touch still changes it)
+
 - WebSocket live stream (in addition to REST)
 - MQTT + Home Assistant discovery
 - Signed OTA (manual upload from the web page exists since v0.3.2, unsigned), online update, daily update check with privacy-friendly install counting (no IDs)
