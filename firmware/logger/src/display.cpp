@@ -703,6 +703,7 @@ static void drawBig(int idx, bool full) {
 // --- eventi: area di tocco, elenco da scegliere, conferma con "annulla"
 #define EV_AREA 40
 static bool evMenuOn = false;
+static bool evMenuArmed = false;              // l'elenco accetta tocchi solo dopo che il dito e' stato sollevato
 static uint32_t evMenuSince = 0;
 static char toastText[40] = "";
 static bool toastUndo = false;
@@ -755,7 +756,7 @@ static void evMenuTap(int y) {
 }
 static void openEvMenu() {
   if (eventsDefined() == 1) { eventsMark(eventsNth(0), true); return; }   // un solo evento: segnato subito
-  evMenuOn = true; evMenuSince = millis();
+  evMenuOn = true; evMenuArmed = false; evMenuSince = millis();
   drawEvMenu();
 }
 void uiEventMarked(const char* name, bool undoable) {
@@ -952,7 +953,7 @@ void uiLoop() {
   // touch: pressione e rilascio (con antirimbalzo del rilascio). Un tocco = pagina successiva e pausa
   // dello scorrimento per 60 s; con il display spento o attenuato il primo tocco lo riaccende soltanto;
   // tenuto ~1 s sull'area degli eventi apre l'elenco; un tocco sulla barra di conferma annulla l'evento.
-  static bool tDown = false, tLong = false, tSwallow = false;
+  static bool tDown = false, tLong = false, tSwallow = false, tArmed = false;
   static uint32_t tDownAt = 0, tUpAt = 0, lastPoll = 0;
   static int16_t tX = 0, tY = 0;
   if (ms - lastPoll > 25) {
@@ -962,18 +963,21 @@ void uiLoop() {
     if (d) {
       tUpAt = 0;
       if (!tDown) {
-        tDown = true; tDownAt = ms; tX = x; tY = y; tLong = false; tSwallow = false;
+        tDown = true; tDownAt = ms; tX = x; tY = y; tLong = false; tSwallow = false; tArmed = evMenuArmed;
         if (idleNow) { wake(); tSwallow = true; }
         lastActivity = ms;
       }
       if (!tSwallow && !tLong && !evMenuOn && inEvArea(tX, tY) && ms - tDownAt >= 900) { tLong = true; openEvMenu(); }
+    } else if (evMenuOn && !evMenuArmed && !tDown && tUpAt && ms - tUpAt >= 300) {
+      evMenuArmed = true;                      // dito sollevato da 300 ms: ora l'elenco accetta la scelta
     } else if (tDown) {
       if (!tUpAt) tUpAt = ms;
       if (ms - tUpAt >= 80) {
         tDown = false;
         if (!tSwallow && !tLong && ms - lastTouch > 150) {
           lastTouch = ms;
-          if (evMenuOn) { evMenuTap(tY); return; }
+          // la pressione lunga che ha aperto l'elenco (o un suo rimbalzo) finirebbe su "Annulla", in basso
+          if (evMenuOn) { if (tArmed) evMenuTap(tY); return; }
           if (toastUntil && toastUndo && tY >= lcd.height() - 28) {
             eventsUndo(); toastUntil = 0; drawPage(true); return;
           }
