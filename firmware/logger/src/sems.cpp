@@ -138,6 +138,14 @@ static String loginBody(const char* account, const char* pwd) {
   return b;
 }
 
+// U0216 = troppi login falliti: il portale blocca l'account per ~10 minuti. Ogni tentativo durante il blocco
+// lo prolunga, quindi si aspetta 15 minuti prima di riprovare (anche "Prova" azzera l'attesa se va a buon fine)
+#define SEMS_LOCK_CODE "U0216"
+#define SEMS_LOCK_MS   (15UL * 60000UL)
+static volatile bool lockedOut = false;       // l'ultimo login e' stato rifiutato per troppi tentativi
+static volatile bool clearHold = false;       // "Prova" riuscito: riprendere subito
+static bool lockReply(JsonDocument& d) { const char* c = d["code"] | ""; return !strcmp(c, SEMS_LOCK_CODE); }
+
 static bool login() {
   if (!cfg.sems.account[0] || !cfg.sems.pwd[0]) { setStatus("account or password missing"); return false; }
   JsonDocument d;
@@ -145,6 +153,7 @@ static bool login() {
   logins++;
   if (code != 200 || !codeOk(d["code"]) || d["data"].isNull()) {
     char m[96]; describeReply(m, sizeof(m), "login refused", code, d);
+    lockedOut = code == 200 && lockReply(d);
     setStatus(m);
     xSemaphoreTake(mtx, portMAX_DELAY); strlcpy(accStatus, m, sizeof(accStatus)); xSemaphoreGive(mtx);
     return false;
@@ -230,13 +239,14 @@ static void semsTask(void*) {
     String key = String(cfg.sems.account) + "|" + cfg.sems.pwd;
     for (int i = 0; i < cfg.sems.nPlants; i++) key += String("|") + cfg.sems.plants[i].id;
     if (key != lastKey) {
-      lastKey = key; tokenObj = "";
+      lastKey = key; tokenObj = ""; holdUntil = 0;
       for (int i = 0; i < SEMS_MAX_PLANTS; i++) { nextFlow[i] = nextStats[i] = 0; backoff[i] = 0; }
     }
     curPlant = -1;
     if (!cfg.sems.nPlants) { setStatus("no plant configured"); continue; }
     if (WiFi.status() != WL_CONNECTED) { setStatus("waiting for Wi-Fi"); continue; }
     if (time(nullptr) < 1700000000) { setStatus("waiting for the clock (NTP)"); continue; }   // la firma usa l'ora
+    if (clearHold) { clearHold = false; holdUntil = 0; for (int i = 0; i < SEMS_MAX_PLANTS; i++) { nextFlow[i] = nextStats[i] = 0; backoff[i] = 0; } }
     if ((int32_t)(millis() - holdUntil) < 0) continue;
     for (int p = 0; p < cfg.sems.nPlants; p++) {
       curPlant = p;
@@ -251,7 +261,17 @@ static void semsTask(void*) {
           if (r == CALL_RATE) { holdUntil = millis() + 300000UL; break; }
           backoff[p] = backoff[p] ? min<uint32_t>(backoff[p] * 2, 300) : 30;
           nextFlow[p] = nextStats[p] = millis() + backoff[p] * 1000UL;
-          if (!tokenObj.length()) break;        // login fallito: inutile provare gli altri impianti
+          if (!tokenObj.length()) {             // login fallito: inutile provare gli altri impianti
+            if (lockedOut) {                    // account bloccato per troppi tentativi: 15 minuti di pausa
+              lockedOut = false;
+              holdUntil = millis() + SEMS_LOCK_MS;
+              char m[96]; time_t at = time(nullptr) + SEMS_LOCK_MS / 1000; struct tm tt; localtime_r(&at, &tt);
+              snprintf(m, sizeof(m), "account locked (too many failed logins, %s): next try at %02d:%02d", SEMS_LOCK_CODE, tt.tm_hour, tt.tm_min);
+              setStatus(m);
+              xSemaphoreTake(mtx, portMAX_DELAY); strlcpy(accStatus, m, sizeof(accStatus)); xSemaphoreGive(mtx);
+            }
+            break;
+          }
           continue;
         }
       }
@@ -325,8 +345,9 @@ bool semsTestLogin(const char* account, const char* password, char* out, size_t 
   if (time(nullptr) < 1700000000) { strlcpy(out, "the clock is not set yet (NTP)", n); return false; }
   JsonDocument d;
   int code = request("POST", SEMS_LOGIN, loginBody(acc, pwd), true, d);
-  if (code == 200 && codeOk(d["code"]) && !d["data"].isNull()) { strlcpy(out, "login OK", n); return true; }
+  if (code == 200 && codeOk(d["code"]) && !d["data"].isNull()) { strlcpy(out, "login OK", n); clearHold = true; return true; }
   describeReply(out, n, "login refused", code, d);
+  if (code == 200 && lockReply(d)) strlcat(out, " (account locked: wait 15 min)", n);
   return false;
 }
 
