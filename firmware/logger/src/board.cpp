@@ -148,7 +148,11 @@ bool touchRead(int16_t& sx, int16_t& sy) {
   float fx = (float)((int)t.x - cfg.touch.x0) / (float)(cfg.touch.x1 - cfg.touch.x0);
   float fy = (float)((int)t.y - cfg.touch.y0) / (float)(cfg.touch.y1 - cfg.touch.y0);
   if (cfg.touch.swap) { float tmp = fx; fx = fy; fy = tmp; }
+  // i punti di calibrazione sono vicini ai bordi: negli angoli la lettura puo' uscire di poco dallo schermo.
+  // Entro il 10% si riporta sul bordo (prima diventava un "rilascio" e spezzava le pressioni lunghe)
+  if (fx < -0.1f || fx > 1.1f || fy < -0.1f || fy > 1.1f) return false;
+  fx = constrain(fx, 0.0f, 1.0f); fy = constrain(fy, 0.0f, 1.0f);
   sx = (int16_t)(fx * (lcdWidth() - 1));
   sy = (int16_t)(fy * (lcdHeight() - 1));
-  return sx >= 0 && sy >= 0 && sx < lcdWidth() && sy < lcdHeight();
+  return true;
 }

@@ -747,12 +747,17 @@ static void drawEvMenu() {
     lcd.drawString(cancel ? T("cancel") : cfg.ev.names[eventsNth(r)], w / 2, y + rh / 2);
   }
 }
-static void evMenuTap(int y) {
+// scelta nell'elenco. L'angolo del "!" resta zona morta (li' c'era il dito della pressione lunga) e un tocco
+// fuori dai pulsanti non fa nulla: l'elenco si chiude solo con "Annulla", con una scelta o dopo 15 s
+static void evMenuTap(int x, int y) {
+  if (x >= lcd.width() - EV_AREA && y >= lcd.height() - EV_AREA) return;
   int top, rh; evMenuGeom(top, rh);
-  int n = evMenuRows(), r = (y - top) / rh;
+  int n = evMenuRows();
+  if (y < top || y >= top + n * rh) return;
+  int r = (y - top) / rh;
   evMenuOn = false;
   uiBegin();
-  if (y >= top && r >= 0 && r < n - 1) eventsMark(eventsNth(r), true);
+  if (r < n - 1) eventsMark(eventsNth(r), true);
 }
 static void openEvMenu() {
   if (eventsDefined() == 1) { eventsMark(eventsNth(0), true); return; }   // un solo evento: segnato subito
@@ -968,7 +973,7 @@ void uiLoop() {
         lastActivity = ms;
       }
       if (!tSwallow && !tLong && !evMenuOn && inEvArea(tX, tY) && ms - tDownAt >= 900) { tLong = true; openEvMenu(); }
-    } else if (evMenuOn && !evMenuArmed && !tDown && tUpAt && ms - tUpAt >= 300) {
+    } else if (evMenuOn && !evMenuArmed && !tDown && tUpAt && ms - tUpAt >= 500) {
       evMenuArmed = true;                      // dito sollevato da 300 ms: ora l'elenco accetta la scelta
     } else if (tDown) {
       if (!tUpAt) tUpAt = ms;
@@ -977,7 +982,7 @@ void uiLoop() {
         if (!tSwallow && !tLong && ms - lastTouch > 150) {
           lastTouch = ms;
           // la pressione lunga che ha aperto l'elenco (o un suo rimbalzo) finirebbe su "Annulla", in basso
-          if (evMenuOn) { if (tArmed) evMenuTap(tY); return; }
+          if (evMenuOn) { if (tArmed) evMenuTap(tX, tY); return; }
           if (toastUntil && toastUndo && tY >= lcd.height() - 28) {
             eventsUndo(); toastUntil = 0; drawPage(true); return;
           }

@@ -22,7 +22,7 @@ in the installer, display flicker fix (changed parts drawn off-screen and pushed
 one go). BOOT held 6 s still starts the touch calibration on the device.
 Note for upgrades: the device network (AP) now has its own password, shown on the
 setup screen, with BOOT and in the summary.
-Done in v0.6.0 (v0.6.1: event list no longer closed by the long press that opens it; SEMS waits 15 min after U0216): display idle (off or dimmed after N minutes, first touch or BOOT
+Done in v0.6.0 (v0.6.1-0.6.2: event list no longer closed by the long press that opens it, touches just outside the calibrated area clamped to the edge; SEMS waits 15 min after U0216): display idle (off or dimmed after N minutes, first touch or BOOT
 only wakes, optional wake on warning/alarm jumping to that channel's page), night
 brightness by time window, trend arrow and today's min/max on the value tiles,
 "one big value per page" layout, status page can be left out of the rotation,
