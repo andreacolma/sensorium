@@ -50,6 +50,11 @@ watchdog; credits and project link in About.
   (Server-Sent Events, also "mark" events), incremental log sync (?since=epoch),
   event marks (/api/v1/events). See docs/APP-API.md.
   Decided: BLE only on ESP32-S3 boards; classic ESP32 boards use WiFi only.
+- Before the app (in the sources, next build): full-MAC `uid` in /info, /pair and
+  mDNS; second log header line with channel ids (the current log moves to the
+  archive once and the previous archive is deleted: say so in the update notes);
+  long log lines no longer split in ?since=; config export with secrets only with
+  the admin password; thresholds in /info; /apps/revoke {"self":true}
 - Companion apps, phase 2: Flutter app (iOS + Android, repo sensorium-app) after
   the user test of v0.6.0
 - WebSocket live stream (in addition to REST; SSE already covers the apps)

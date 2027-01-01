@@ -11,3 +11,4 @@ bool tokensCheck(const char* token);                 // true se il token e' vali
 String tokensAdd(const char* name);                  // nuovo token ("" se pieno)
 void tokensToJson(JsonArray a);                      // nome e data di abbinamento (mai il token)
 bool tokensRevoke(int i);
+int tokensIndexOf(const char* token);                // posizione del token (-1 se non valido)

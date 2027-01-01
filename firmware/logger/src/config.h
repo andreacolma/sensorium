@@ -87,7 +87,8 @@ extern Config cfg;
 extern char adminPass[16];
 extern char apPass[16];           // password della rete propria (AP): solo accesso alla rete, non all'amministrazione
 void configNewAdminPassword();     // nuova password di amministrazione casuale (dalla seriale)
-extern char deviceId[8];          // ultime 4 cifre esadecimali del MAC, es. "A1B2"
+extern char deviceId[8];          // ultime 4 cifre esadecimali del MAC, es. "A1B2" (nome della rete)
+extern char deviceUid[13];        // MAC completo, 12 cifre esadecimali: identifica il dispositivo (app)
 
 void configBegin();               // monta LittleFS, carica config, genera password
 bool configSave();

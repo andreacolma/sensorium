@@ -55,6 +55,18 @@ void tokensToJson(JsonArray a) {
   }
 }
 
+int tokensIndexOf(const char* token) {
+  if (!token || strlen(token) != 32) return -1;
+  int found = -1;
+  for (int i = 0; i < TOK_MAX; i++) {
+    if (!toks[i].tok[0]) continue;
+    uint8_t d = 0;
+    for (int k = 0; k < 32; k++) d |= toks[i].tok[k] ^ token[k];
+    if (!d) found = i;
+  }
+  return found;
+}
+
 bool tokensRevoke(int i) {
   if (i < 0 || i >= TOK_MAX || !toks[i].tok[0]) return false;
   memset(&toks[i], 0, sizeof(Tok));

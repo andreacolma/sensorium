@@ -12,6 +12,7 @@ Config cfg;
 char adminPass[16] = "";
 char apPass[16] = "";
 char deviceId[8] = "";
+char deviceUid[13] = "";
 
 static const char* CFG_FILE = "/config.json";
 
@@ -344,6 +345,7 @@ void configBegin() {
   if (!LittleFS.begin(true)) Serial.println("[cfg] LittleFS non disponibile");
   uint8_t mac[6]; esp_read_mac(mac, ESP_MAC_WIFI_STA);
   snprintf(deviceId, sizeof(deviceId), "%02X%02X", mac[4], mac[5]);
+  snprintf(deviceUid, sizeof(deviceUid), "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   genPassword();
   File f = LittleFS.open(CFG_FILE, "r");
   if (f) {

@@ -28,13 +28,26 @@ static String header() {
   return h;
 }
 
+// seconda riga di intestazione: gli id dei canali, allineati alle colonne ("#id" al posto di epoch).
+// Serve alle app per riconoscere un canale anche se viene rinominato. Il CSV scaricato dalla pagina
+// web non la contiene (la toglie logStream); la ricevono solo le app con ?since=
+static String idHeader() {
+  String h = "#id,";
+  for (int i = 0; i < nChannels; i++) {
+    if (channels[i].cc && !channels[i].cc->log) continue;
+    h += ','; h += channels[i].id;
+  }
+  h += ",event";
+  return h;
+}
+
 static void rotate() {
   LittleFS.remove(LOG_OLD);
   if (LittleFS.exists(LOG_FILE)) LittleFS.rename(LOG_FILE, LOG_OLD);
 }
 
 void logBegin() {
-  String sig = channelsSignature() + "|ev1";      // formato con la colonna degli eventi
+  String sig = channelsSignature() + "|ev1|id1";  // formato: colonna degli eventi, riga degli id
   File m = LittleFS.open("/log.meta", "r");
   String old = m ? m.readString() : "";
   if (m) m.close();
@@ -197,7 +210,7 @@ void logTick(time_t now) {
   bool isNew = !LittleFS.exists(LOG_FILE);
   File f = LittleFS.open(LOG_FILE, FILE_APPEND);
   if (!f) return;
-  if (isNew) f.println(header());
+  if (isNew) { f.println(header()); f.println(idHeader()); }
   time_t ts = (time_t)(slot - 1) * cfg.log_s;
   struct tm tmv; localtime_r(&ts, &tmv);
   char buf[32];
@@ -220,7 +233,7 @@ void logEventRow(const char* name, uint32_t t) {
   bool isNew = !LittleFS.exists(LOG_FILE);
   File f = LittleFS.open(LOG_FILE, FILE_APPEND);
   if (!f) return;
-  if (isNew) f.println(header());
+  if (isNew) { f.println(header()); f.println(idHeader()); }
   time_t ts = t;
   struct tm tmv; localtime_r(&ts, &tmv);
   char buf[32];
@@ -250,6 +263,8 @@ size_t logSize() {
 bool logStreamSince(Print& out, bool old, uint32_t since) {
   File f = LittleFS.open(old ? LOG_OLD : LOG_FILE, "r");
   if (!f) return false;
+  // la riga si legge a blocchi: con molti canali puo' superare il buffer. Se inviarla si decide una
+  // volta sola, sul primo blocco (che contiene l'epoch o dice che e' un'intestazione)
   char line[512];
   while (f.available()) {
     size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
@@ -257,7 +272,13 @@ bool logStreamSince(Print& out, bool old, uint32_t since) {
     feedLoopWDT();
     if (!n) continue;
     bool header = !isdigit((unsigned char)line[0]);
-    if (header || strtoul(line, nullptr, 10) >= since) { out.write((const uint8_t*)line, n); out.write('\n'); }
+    bool send = header || strtoul(line, nullptr, 10) >= since;
+    if (send) out.write((const uint8_t*)line, n);
+    while (n == sizeof(line) - 1) {              // blocco pieno: la riga continua
+      n = f.readBytesUntil('\n', line, sizeof(line) - 1);
+      if (send && n) out.write((const uint8_t*)line, n);
+    }
+    if (send) out.write('\n');
   }
   f.close();
   return true;
@@ -266,6 +287,16 @@ bool logStreamSince(Print& out, bool old, uint32_t since) {
 bool logStream(Print& out, bool old, bool excel) {
   File f = LittleFS.open(old ? LOG_OLD : LOG_FILE, "r");
   if (!f) return false;
+  // le righe di intestazione che iniziano con '#' (id dei canali) restano fuori dal CSV per l'utente:
+  // sono in cima al file, quindi basta controllare le prime righe
+  for (int k = 0; k < 3 && f.available(); k++) {
+    size_t pos = f.position();
+    String ln = f.readStringUntil('\n');
+    if (ln.startsWith("#")) continue;
+    if (!ln.length() || isdigit((unsigned char)ln[0])) { f.seek(pos); break; }
+    if (excel) { ln.replace(',', ';'); ln.replace('.', ','); }
+    out.print(ln); out.print('\n');
+  }
   uint8_t b[512];
   while (f.available()) {
     size_t n = f.read(b, sizeof(b));

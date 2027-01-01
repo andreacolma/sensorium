@@ -153,6 +153,7 @@ void netLoop() {
       MDNS.addService(PRODUCT_SLUG, "tcp", 80);
       MDNS.addServiceTxt(PRODUCT_SLUG, "tcp", "fw", FW_VERSION);
       MDNS.addServiceTxt(PRODUCT_SLUG, "tcp", "id", (const char*)deviceId);
+      MDNS.addServiceTxt(PRODUCT_SLUG, "tcp", "uid", (const char*)deviceUid);
       // per le app: scoperta automatica in rete locale con nome, variante, scheda e versione dell'API
       MDNS.addServiceTxt(PRODUCT_SLUG, "tcp", "name", (const char*)cfg.name);
       MDNS.addServiceTxt(PRODUCT_SLUG, "tcp", "variant", FW_VARIANT);

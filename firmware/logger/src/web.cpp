@@ -42,6 +42,13 @@ static void sendJson(JsonDocument& d, int code = 200) {
   server.send(code, "application/json", s);
 }
 
+// accesso con la password di amministrazione (pagina web, installer): alcune cose solo cosi', mai con il token
+static bool isAdmin() { return server.authenticate("admin", adminPass); }
+static const char* bearer() {
+  static String a; a = server.header("Authorization");
+  return a.startsWith("Bearer ") ? a.c_str() + 7 : nullptr;
+}
+
 static bool requireAuth() {
   if (server.authenticate("admin", adminPass)) return true;
   // app abbinate: "Authorization: Bearer <token>"
@@ -79,7 +86,7 @@ static void hInfo() {
   JsonDocument d;
   d["api"] = APP_API;
   d["product"] = PRODUCT_NAME; d["fw"] = FW_VERSION; d["variant"] = FW_VARIANT;
-  d["id"] = (const char*)deviceId; d["name"] = cfg.name;
+  d["id"] = (const char*)deviceId; d["uid"] = (const char*)deviceUid; d["name"] = cfg.name;
   d["board"] = board->id; d["board_name"] = board->name;
   d["time"] = (uint32_t)time(nullptr); d["uptime"] = millis() / 1000;
   d["sample_s"] = cfg.sample_s;
@@ -91,7 +98,18 @@ static void hInfo() {
   c["events"] = true;        // /api/v1/events, /api/v1/events/mark
   c["ble"] = false;          // BLE solo sulle schede ESP32-S3
   c["sems"] = SENSORIUM_SEMS ? true : false;
-  channelsToJson(d["ch"].to<JsonArray>());
+  JsonArray ch = d["ch"].to<JsonArray>();
+  channelsToJson(ch);
+  // soglie di attenzione/allarme (solo quelle impostate): l'app le usa per colori e notifiche
+  for (int i = 0; i < nChannels && i < (int)ch.size(); i++) {
+    const ChannelCfg* cc = channels[i].cc;
+    if (!cc) continue;
+    JsonObject o = ch[i];
+    if (!isnan(cc->wl)) o["wl"] = cc->wl;
+    if (!isnan(cc->wh)) o["wh"] = cc->wh;
+    if (!isnan(cc->al)) o["al"] = cc->al;
+    if (!isnan(cc->ah)) o["ah"] = cc->ah;
+  }
   sendJson(d);
 }
 
@@ -110,7 +128,7 @@ static void hPair() {
   pairFails = 0;
   String t = tokensAdd(in["name"] | "app");
   if (!t.length()) { server.send(409, "application/json", "{\"error\":\"full\"}"); return; }
-  JsonDocument d; d["token"] = t; d["id"] = (const char*)deviceId; d["name"] = cfg.name;
+  JsonDocument d; d["token"] = t; d["id"] = (const char*)deviceId; d["uid"] = (const char*)deviceUid; d["name"] = cfg.name;
   sendJson(d);
 }
 
@@ -123,7 +141,9 @@ static void hTokens() {
 static void hTokenRevoke() {
   if (!requireAuth()) return;
   JsonDocument in; parseBody(in);
-  bool ok = tokensRevoke(in["i"] | -1);
+  // {"self":true}: l'app revoca il proprio token (quello della richiesta), senza indovinare la posizione
+  int i = (in["self"] | false) ? tokensIndexOf(bearer()) : (in["i"] | -1);
+  bool ok = tokensRevoke(i);
   server.send(ok ? 200 : 404, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"not found\"}");
 }
 
@@ -281,6 +301,8 @@ static void hConfigPost() {
 
 static void hConfigExport() {
   if (!requireAuth()) return;
+  // password e chiavi solo con la password di amministrazione, mai con il token di un'app
+  if (server.hasArg("secrets") && !isAdmin()) { server.send(403, "application/json", "{\"error\":\"admin password required\"}"); return; }
   JsonDocument d; configToJson(d, server.hasArg("secrets"));
   d["_product"] = PRODUCT_NAME; d["_fw"] = FW_VERSION;
   String s; serializeJsonPretty(d, s);
