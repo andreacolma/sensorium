@@ -974,7 +974,7 @@ void uiLoop() {
       }
       if (!tSwallow && !tLong && !evMenuOn && inEvArea(tX, tY) && ms - tDownAt >= 900) { tLong = true; openEvMenu(); }
     } else if (evMenuOn && !evMenuArmed && !tDown && tUpAt && ms - tUpAt >= 500) {
-      evMenuArmed = true;                      // dito sollevato da 300 ms: ora l'elenco accetta la scelta
+      evMenuArmed = true;                      // dito sollevato da 500 ms: ora l'elenco accetta la scelta
     } else if (tDown) {
       if (!tUpAt) tUpAt = ms;
       if (ms - tUpAt >= 80) {
@@ -993,14 +993,16 @@ void uiLoop() {
       }
     }
   }
-  if (evMenuOn) { if (ms - evMenuSince > 15000) { evMenuOn = false; uiBegin(); } return; }
+  // millis() e non "ms": evMenuSince puo' essere stato preso in questo stesso giro, dopo "ms" (e "ms - evMenuSince"
+  // diventava un numero enorme, chiudendo l'elenco appena aperto)
+  if (evMenuOn) { if ((int32_t)(millis() - evMenuSince) > 15000) { evMenuOn = false; uiBegin(); } return; }
   if (toastUntil && (int32_t)(ms - toastUntil) > 0) { toastUntil = 0; drawPage(true); }
   // inattivita' e notte, controllate una volta al secondo
   static uint32_t lastBr = 0;
   if (ms - lastBr > 1000) {
     lastBr = ms;
     if (!lastActivity) lastActivity = ms;
-    idleNow = cfg.disp.idle_min && ms - lastActivity > (uint32_t)cfg.disp.idle_min * 60000UL;
+    idleNow = cfg.disp.idle_min && (int32_t)(ms - lastActivity) > (int32_t)(cfg.disp.idle_min * 60000UL);
     applyBright();
   }
   // scorrimento automatico (la pagina di stato si puo' escludere)
