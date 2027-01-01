@@ -9,6 +9,7 @@
 #include "i18n.h"
 #include "version.h"
 #include "theme.h"
+#include "events.h"
 
 class LGFX : public lgfx::LGFX_Device {
 public:
@@ -65,7 +66,8 @@ const char* displayDetectMethod() { return detectMethod; }
 uint32_t displayRawId() { return rawId; }
 int16_t lcdWidth() { return lcdOk ? lcd.width() : 0; }
 int16_t lcdHeight() { return lcdOk ? lcd.height() : 0; }
-void displaySetBrightness(uint8_t b) { if (lcdOk) lcd.setBrightness(b); }
+static int curBright = -1;
+void displaySetBrightness(uint8_t b) { if (lcdOk) { lcd.setBrightness(b); curBright = b; } }
 
 // cerca un valore a 16 bit nei 32 bit letti, tollerando uno sfasamento di un bit (dummy cycle)
 static bool hasId(uint32_t v, uint16_t id) {
@@ -293,7 +295,7 @@ bool touchCalibrateOnDevice() {
 }
 
 // ---------------------------------------------------------------- UI
-enum PageKind : uint8_t { PG_SETUP, PG_VALUES, PG_CHART, PG_LIVE, PG_STATUS };
+enum PageKind : uint8_t { PG_SETUP, PG_VALUES, PG_CHART, PG_LIVE, PG_STATUS, PG_BIG };
 struct Page { PageKind kind; uint8_t arg; };
 static Page pages[20];
 static uint8_t nPages = 0, curPage = 0;
@@ -325,13 +327,34 @@ static uint32_t accessSince = 0;
 static bool portrait() { return lcd.height() > lcd.width(); }
 static int chartsPerPage() { return cfg.disp.layout == 1 ? 2 : cfg.disp.layout == 2 ? 3 : 1; }
 
+// --- luminosita': notte (fascia oraria) e inattivita' (spento o attenuato), risveglio al tocco o in allarme
+static uint32_t lastActivity = 0;
+static bool idleNow = false;
+static bool nightNow() {
+  if (!cfg.disp.night_on) return false;
+  time_t n = time(nullptr);
+  if (n < 1700000000) return false;
+  struct tm tmv; localtime_r(&n, &tmv);
+  int h = tmv.tm_hour, f = cfg.disp.night_from, t = cfg.disp.night_to;
+  return f <= t ? (h >= f && h < t) : (h >= f || h < t);
+}
+static void applyBright() {
+  int b = nightNow() ? cfg.disp.night_bright : cfg.disp.bright;
+  if (idleNow) b = cfg.disp.idle_mode ? min(b, (int)cfg.disp.idle_bright) : 0;
+  if (b != curBright) { lcd.setBrightness(b); curBright = b; }
+}
+static void wake() { lastActivity = millis(); if (idleNow) { idleNow = false; applyBright(); } }
+
 static void buildPages() {
   nPages = 0;
   if (!cfg.setup_done) pages[nPages++] = { PG_SETUP, 0 };
   int vp = (nChannels + 5) / 6;
   if (vp == 0) vp = 1;
   int nh = histChannelCount();
-  if (cfg.disp.layout == 0 && nh > 0) {
+  if (cfg.disp.layout == 4 && nChannels > 0) {
+    // valore grande: un canale per pagina
+    for (int i = 0; i < nChannels && nPages < 18; i++) pages[nPages++] = { PG_BIG, (uint8_t)i };
+  } else if (cfg.disp.layout == 0 && nh > 0) {
     // valori in tempo reale + grafico di un canale, una pagina per canale
     for (int h = 0; h < nh && nPages < 18; h++) pages[nPages++] = { PG_LIVE, (uint8_t)h };
   } else {
@@ -371,6 +394,31 @@ static void drawHeader(bool force = false) {
   });
 }
 
+// tendenza degli ultimi ~15 minuti dallo storico: 1 sale, -1 scende, 0 stabile, 2 non disponibile
+static int8_t trendOf(int idx) {
+  Channel& c = channels[idx];
+  int h = histIndexOf(c.id);
+  if (h < 0 || !c.valid) return 2;
+  float past = histAt(h, 3);
+  if (isnan(past)) past = histAt(h, 2);
+  if (isnan(past)) return 2;
+  float d = c.value - past, th = 2.0f * powf(10.0f, -(float)c.decimals);
+  return d > th ? 1 : d < -th ? -1 : 0;
+}
+static void drawTrend(LovyanGFX& g, int x, int y, int8_t tr, uint16_t col, int s = 4) {
+  if (tr == 1) g.fillTriangle(x, y - s, x - s, y + s - 1, x + s, y + s - 1, col);
+  else if (tr == -1) g.fillTriangle(x, y + s, x - s, y - s + 1, x + s, y - s + 1, col);
+  else if (tr == 0) { g.fillRect(x - s, y - 1, s + 1, 2, col); g.fillTriangle(x + 1, y - s + 1, x + 1, y + s - 1, x + s + 1, y, col); }
+}
+// minimo e massimo di oggi (dalla mezzanotte locale), solo per i canali nello storico
+static bool todayMinMax(int idx, float& mn, float& mx) {
+  int h = histIndexOf(channels[idx].id);
+  time_t n = time(nullptr);
+  if (h < 0 || n < 1700000000) return false;
+  struct tm tmv; localtime_r(&n, &tmv); tmv.tm_hour = 0; tmv.tm_min = 0; tmv.tm_sec = 0;
+  return histMinMaxSince(h, (uint32_t)mktime(&tmv), mn, mx);
+}
+
 static void tileText(int idx, char* v, size_t n, const char*& sub, uint16_t& subCol) {
   Channel& c = channels[idx];
   if (c.valid) snprintf(v, n, "%.*f", c.decimals, c.value); else strlcpy(v, "--", n);
@@ -382,9 +430,13 @@ static void tileText(int idx, char* v, size_t n, const char*& sub, uint16_t& sub
 static void drawTile(int slot, int idx, int x, int y, int w, int h) {
   char v[16]; const char* sub = ""; uint16_t subCol = C_MUTED;
   if (idx < nChannels) tileText(idx, v, sizeof(v), sub, subCol); else v[0] = 0;
-  char key[96];
-  snprintf(key, sizeof(key), "%d|%s|%s|%s|%u|%u", idx, idx < nChannels ? channels[idx].name : "", v, sub, subCol,
-           idx < nChannels ? stateColor(channels[idx].state) : 0);
+  int8_t tr = idx < nChannels ? trendOf(idx) : 2;
+  char mm[32] = "";
+  float mn, mx;
+  if (idx < nChannels && todayMinMax(idx, mn, mx)) snprintf(mm, sizeof(mm), "%.*f / %.*f", channels[idx].decimals, mn, channels[idx].decimals, mx);
+  char key[128];
+  snprintf(key, sizeof(key), "%d|%s|%s|%s|%u|%u|%d|%s", idx, idx < nChannels ? channels[idx].name : "", v, sub, subCol,
+           idx < nChannels ? stateColor(channels[idx].state) : 0, tr, mm);
   if (slot >= 0 && slot < 8 && shownSlot[slot] == key) return;
   if (slot >= 0 && slot < 8) shownSlot[slot] = key;
   buffered(x, y, w, h, [&](LovyanGFX& g, int ox, int oy) {
@@ -402,6 +454,11 @@ static void drawTile(int slot, int idx, int x, int y, int w, int h) {
     g.setFont(&fonts::Font2);
     g.setTextColor(subCol, C_SURF);
     g.drawString(sub, ox + 12 + vw, oy + h - 12);
+    if (tr != 2) drawTrend(g, ox + 20 + vw + g.textWidth(sub), oy + h - 19, tr, C_MUTED);
+    if (mm[0]) {   // minimo / massimo di oggi, in piccolo in alto a destra
+      g.setFont(&fonts::Font0); g.setTextDatum(top_right); g.setTextColor(C_MUTED, C_SURF);
+      g.drawString(mm, ox + w - 8, oy + 22);
+    }
   });
 }
 
@@ -486,6 +543,17 @@ static void drawChartBox(int h, int x, int y, int w, int hh) {
     snprintf(t, sizeof(t), "%02d", tmv.tm_hour);
     lcd.drawString(t, xx, gy + gh + 2);
   }
+  // eventi segnati: linea verticale tratteggiata
+  {
+    static EvMark ev[EV_RING];
+    uint32_t t0 = (lastB - (HIST_POINTS - 1)) * HIST_BUCKET;
+    int ne = eventsRecent(ev, EV_RING, t0);
+    for (int k = 0; k < ne; k++) {
+      int xx = gx + (int)((int64_t)(ev[k].t - t0) * gw / ((uint32_t)HIST_POINTS * HIST_BUCKET));
+      if (xx < gx || xx >= gx + gw) continue;
+      for (int yy = gy; yy < gy + gh; yy += 4) lcd.drawFastVLine(xx, yy, 2, TFT_ORANGE);
+    }
+  }
   int px = -1, py = -1;
   uint16_t acc = C_ACCENT;
   for (int i = 0; i < HIST_POINTS; i++) {
@@ -517,9 +585,10 @@ static void drawMini(int slot, int idx, int x, int y, int w, int h, bool hl) {
   char v[16]; const char* sub = ""; uint16_t subCol = C_MUTED;
   if (idx < nChannels) tileText(idx, v, sizeof(v), sub, subCol); else v[0] = 0;
   if (subCol != C_MUTED) sub = "!";
-  char key[96];
-  snprintf(key, sizeof(key), "m%d|%d|%s|%s|%s|%u|%u", hl, idx, idx < nChannels ? channels[idx].name : "", v, sub, subCol,
-           idx < nChannels ? stateColor(channels[idx].state) : 0);
+  int8_t tr = idx < nChannels ? trendOf(idx) : 2;
+  char key[112];
+  snprintf(key, sizeof(key), "m%d|%d|%s|%s|%s|%u|%u|%d", hl, idx, idx < nChannels ? channels[idx].name : "", v, sub, subCol,
+           idx < nChannels ? stateColor(channels[idx].state) : 0, tr);
   if (slot >= 0 && slot < 8 && shownSlot[slot] == key) return;
   if (slot >= 0 && slot < 8) shownSlot[slot] = key;
   buffered(x, y, w, h, [&](LovyanGFX& g, int ox, int oy) {
@@ -536,6 +605,7 @@ static void drawMini(int slot, int idx, int x, int y, int w, int h, bool hl) {
     int vw = g.textWidth(v);
     g.setFont(&fonts::Font0); g.setTextColor(subCol, C_SURF);
     g.drawString(sub, ox + (subCol != C_MUTED ? 10 : 9) + vw, oy + h - 7);
+    if (tr != 2) drawTrend(g, ox + w - 9, oy + 9, tr, C_MUTED, 3);
   });
 }
 
@@ -594,6 +664,131 @@ static void drawStatus(bool full) {
   line(y, time(nullptr) < 1700000000 ? T("waiting_time") : "", "", TFT_YELLOW);
 }
 
+// pagina "valore grande": un canale a tutto schermo, leggibile da lontano
+static void drawBig(int idx, bool full) {
+  int w = lcd.width(), y0 = 25, H = lcd.height() - y0;
+  if (idx >= nChannels) return;
+  if (full) lcd.fillRect(0, y0, w, H, C_BG);
+  char v[16]; const char* sub = ""; uint16_t subCol = C_MUTED;
+  tileText(idx, v, sizeof(v), sub, subCol);
+  int8_t tr = trendOf(idx);
+  char mm[40] = ""; float mn, mx;
+  if (todayMinMax(idx, mn, mx)) snprintf(mm, sizeof(mm), "min %.*f   max %.*f", channels[idx].decimals, mn, channels[idx].decimals, mx);
+  char key[128]; snprintf(key, sizeof(key), "B%d|%s|%s|%u|%d|%s|%u", idx, v, sub, subCol, tr, mm, stateColor(channels[idx].state));
+  if (shownSlot[0] == key) return;
+  shownSlot[0] = key;
+  // il valore si disegna in memoria in una fascia centrale (meno RAM dell'intera pagina)
+  Channel& c = channels[idx];
+  if (full) {
+    lcd.setTextDatum(top_center); lcd.setFont(&fonts::Font4); lcd.setTextColor(C_MUTED, C_BG);
+    lcd.drawString(c.name, w / 2, y0 + 8);
+  }
+  int bandY = y0 + 36, bandH = H - 36 - 22;
+  buffered(0, bandY, w, bandH, [&](LovyanGFX& g, int ox, int oy) {
+    g.fillRect(ox, oy, w, bandH, C_BG);
+    g.setFont(&fonts::FreeSansBold24pt7b); g.setTextSize(2); g.setTextDatum(middle_center);
+    g.setTextColor(stateColor(c.state), C_BG);
+    int cy = oy + bandH / 2 - 14;
+    g.drawString(v, ox + w / 2, cy);
+    int vw = g.textWidth(v);
+    g.setTextSize(1);
+    g.setFont(&fonts::Font4); g.setTextColor(subCol, C_BG); g.setTextDatum(top_center);
+    g.drawString(sub, ox + w / 2, cy + 40);
+    if (tr != 2) drawTrend(g, ox + min(w - 14, w / 2 + vw / 2 + 16), cy, tr, C_MUTED, 9);
+  });
+  lcd.fillRect(0, lcd.height() - 22, w, 22, C_BG);
+  if (mm[0]) { lcd.setFont(&fonts::Font2); lcd.setTextColor(C_MUTED, C_BG); lcd.setTextDatum(bottom_center); lcd.drawString(mm, w / 2, lcd.height() - 4); }
+}
+
+// --- eventi: area di tocco, elenco da scegliere, conferma con "annulla"
+#define EV_AREA 40
+static bool evMenuOn = false;
+static uint32_t evMenuSince = 0;
+static char toastText[40] = "";
+static bool toastUndo = false;
+static uint32_t toastUntil = 0;
+static bool evAreaOn() {
+  return cfg.ev.area && eventsDefined() > 0 && cfg.setup_done && nPages && pages[curPage].kind != PG_SETUP;
+}
+static bool inEvArea(int x, int y) { return evAreaOn() && x >= lcd.width() - EV_AREA && y >= lcd.height() - EV_AREA; }
+static void drawEvIcon() {
+  if (!evAreaOn() || toastUntil) return;
+  int cx = lcd.width() - 20, cy = lcd.height() - 20;
+  lcd.fillCircle(cx, cy, 15, C_SURF);
+  lcd.drawCircle(cx, cy, 15, TFT_ORANGE); lcd.drawCircle(cx, cy, 14, TFT_ORANGE);
+  lcd.fillRoundRect(cx - 2, cy - 9, 4, 11, 1, TFT_ORANGE);
+  lcd.fillCircle(cx, cy + 6, 2, TFT_ORANGE);
+}
+static void drawToast() {
+  if (!toastUntil) return;
+  int w = lcd.width(), h = lcd.height(), y = h - 28;
+  lcd.fillRect(0, y, w, 28, TFT_ORANGE);
+  lcd.setFont(&fonts::Font2); lcd.setTextColor(TFT_BLACK, TFT_ORANGE);
+  lcd.setTextDatum(middle_left); lcd.drawString(toastText, 8, y + 14);
+  if (toastUndo) { lcd.setTextDatum(middle_right); lcd.drawString(T("ev_undo"), w - 8, y + 14); }
+}
+static void drawOverlays() { drawEvIcon(); drawToast(); }
+static int evMenuRows() { return eventsDefined() + 1; }     // + "annulla"
+static void evMenuGeom(int& top, int& rh) { top = 24; rh = min(48, (int)((lcd.height() - top - 4) / evMenuRows())); }
+static void drawEvMenu() {
+  int w = lcd.width(), top, rh;
+  evMenuGeom(top, rh);
+  lcd.fillScreen(C_BG);
+  lcd.setFont(&fonts::Font2); lcd.setTextDatum(top_center); lcd.setTextColor(C_ACCENT, C_BG);
+  lcd.drawString(T("ev_title"), w / 2, 4);
+  int n = evMenuRows();
+  for (int r = 0; r < n; r++) {
+    int y = top + r * rh;
+    bool cancel = r == n - 1;
+    uint16_t bg = cancel ? C_SURF : C_LINE;
+    lcd.fillRoundRect(8, y + 2, w - 16, rh - 4, 6, bg);
+    lcd.setFont(&fonts::Font4); lcd.setTextDatum(middle_center); lcd.setTextColor(cancel ? C_MUTED : C_TEXT, bg);
+    lcd.drawString(cancel ? T("cancel") : cfg.ev.names[eventsNth(r)], w / 2, y + rh / 2);
+  }
+}
+static void evMenuTap(int y) {
+  int top, rh; evMenuGeom(top, rh);
+  int n = evMenuRows(), r = (y - top) / rh;
+  evMenuOn = false;
+  uiBegin();
+  if (y >= top && r >= 0 && r < n - 1) eventsMark(eventsNth(r), true);
+}
+static void openEvMenu() {
+  if (eventsDefined() == 1) { eventsMark(eventsNth(0), true); return; }   // un solo evento: segnato subito
+  evMenuOn = true; evMenuSince = millis();
+  drawEvMenu();
+}
+void uiEventMarked(const char* name, bool undoable) {
+  if (!lcdOk) return;
+  snprintf(toastText, sizeof(toastText), "%s: %s", T("ev_marked"), name);
+  toastUndo = undoable;
+  toastUntil = millis() + (undoable ? 10000 : 3000);
+  wake();
+  if (!evMenuOn && !accessOn && !testMode) drawToast();
+}
+
+// --- avanzamento dell'aggiornamento via web
+void displayOtaProgress(int pct) {
+  if (!lcdOk) return;
+  static int last = -2;
+  int w = lcd.width(), h = lcd.height();
+  if (pct < 0) { last = -2; uiBegin(); return; }
+  if (last < 0) {
+    wake();
+    lcd.fillScreen(C_BG);
+    lcd.setFont(&fonts::Font4); lcd.setTextDatum(middle_center); lcd.setTextColor(C_ACCENT, C_BG);
+    lcd.drawString(T("ota_running"), w / 2, h / 2 - 30);
+    lcd.drawRect(20, h / 2, w - 40, 18, C_LINE);
+  }
+  if (pct == last) return;
+  last = pct;
+  lcd.fillRect(22, h / 2 + 2, (w - 44) * constrain(pct, 0, 100) / 100, 14, C_ACCENT);
+  char b[8]; snprintf(b, sizeof(b), "%d%%", pct);
+  lcd.setFont(&fonts::Font2); lcd.setTextDatum(top_center); lcd.setTextColor(C_TEXT, C_BG);
+  lcd.fillRect(w / 2 - 30, h / 2 + 24, 60, 16, C_BG);
+  lcd.drawString(b, w / 2, h / 2 + 24);
+}
+
 static void drawSetup() {
   int w = lcd.width();
   lcd.fillRect(0, 25, w, lcd.height() - 25, C_BG);
@@ -618,7 +813,7 @@ static void drawSetup() {
 }
 
 static void drawPage(bool full) {
-  if (!lcdOk || testMode || accessOn) return;
+  if (!lcdOk || testMode || accessOn || evMenuOn) return;
   if (full) forgetShown();
   drawHeader(full);
   Page& p = pages[curPage];
@@ -628,7 +823,9 @@ static void drawPage(bool full) {
     case PG_CHART:  drawCharts(p.arg, full || graphDirty); break;
     case PG_LIVE:   drawLive(p.arg, full, graphDirty); break;
     case PG_STATUS: drawStatus(full); break;
+    case PG_BIG:    drawBig(p.arg, full); break;
   }
+  drawOverlays();
 }
 
 void uiBegin() {
@@ -695,6 +892,8 @@ static void accessClose() { accessOn = false; uiBegin(); }
 // qualsiasi pressione con la schermata aperta = pagina successiva
 void uiBootPress(bool longPress) {
   if (!lcdOk || testMode) return;
+  if (idleNow && !longPress) { wake(); return; }            // display spento: la pressione lo riaccende soltanto
+  wake();
   if (accessOn) { accessPage = (accessPage + 1) % 2; accessSince = millis(); drawAccess(); return; }
   if (!longPress) return;
   netStartApTemp(15UL * 60 * 1000);
@@ -702,7 +901,41 @@ void uiBootPress(bool longPress) {
   drawAccess();
 }
 
-void uiNotifyData() { dataDirty = true; }
+// pagina che mostra il canale ci (per il risveglio in allarme)
+static int pageOfChannel(int ci) {
+  for (int k = 0; k < nPages; k++) {
+    Page& p = pages[k];
+    if (p.kind == PG_BIG && p.arg == ci) return k;
+    if (p.kind == PG_VALUES && p.arg == ci / 6) return k;
+    if (p.kind == PG_LIVE && chanOfHist(p.arg) == ci) return k;
+  }
+  for (int k = 0; k < nPages; k++) if (pages[k].kind == PG_LIVE && chanOfHist(pages[k].arg) / 6 == ci / 6) return k;
+  return -1;
+}
+
+void uiNotifyData() {
+  dataDirty = true;
+  // ingresso in attenzione/allarme: bip (solo allarme) e risveglio sulla pagina del canale
+  static ChState prev[MAX_CHANNELS];
+  static bool init = false;
+  int wakeCh = -1; bool beep = false;
+  for (int i = 0; i < nChannels; i++) {
+    ChState st = channels[i].state;
+    if (init && (st == ST_WARN || st == ST_ALARM) && (prev[i] == ST_OK || (prev[i] == ST_WARN && st == ST_ALARM))) {
+      if (wakeCh < 0 || st == ST_ALARM) wakeCh = i;
+      if (st == ST_ALARM) beep = true;
+    }
+    prev[i] = st;
+  }
+  init = true;
+  if (beep && cfg.beep.on) boardBeep(3);
+  if (wakeCh >= 0 && cfg.disp.wake_alarm && lcdOk && !testMode && !accessOn && !evMenuOn) {
+    wake();
+    int pg = pageOfChannel(wakeCh);
+    if (pg >= 0 && pg != curPage) { curPage = pg; pageSince = millis(); pauseUntil = millis() + 60000; drawPage(true); }
+  }
+}
+
 void uiNotifyGraph() { graphDirty = true; }
 
 void uiLoop() {
@@ -716,19 +949,59 @@ void uiLoop() {
     if (ms - accessSince > 60000) accessClose();
     return;
   }
-  // touch: un tocco = pagina successiva, e pausa dello scorrimento automatico per 60 s
-  int16_t tx, ty;
-  static uint32_t lastPoll = 0;
-  bool poll = ms - lastPoll > 50;
-  if (poll) lastPoll = ms;
-  if (poll && ms - lastTouch > 400 && touchRead(tx, ty)) {
-    lastTouch = ms;
-    curPage = (curPage + 1) % nPages; pageSince = ms; pauseUntil = ms + 60000;
-    drawPage(true);
-    return;
+  // touch: pressione e rilascio (con antirimbalzo del rilascio). Un tocco = pagina successiva e pausa
+  // dello scorrimento per 60 s; con il display spento o attenuato il primo tocco lo riaccende soltanto;
+  // tenuto ~1 s sull'area degli eventi apre l'elenco; un tocco sulla barra di conferma annulla l'evento.
+  static bool tDown = false, tLong = false, tSwallow = false;
+  static uint32_t tDownAt = 0, tUpAt = 0, lastPoll = 0;
+  static int16_t tX = 0, tY = 0;
+  if (ms - lastPoll > 25) {
+    lastPoll = ms;
+    int16_t x, y;
+    bool d = touchRead(x, y);
+    if (d) {
+      tUpAt = 0;
+      if (!tDown) {
+        tDown = true; tDownAt = ms; tX = x; tY = y; tLong = false; tSwallow = false;
+        if (idleNow) { wake(); tSwallow = true; }
+        lastActivity = ms;
+      }
+      if (!tSwallow && !tLong && !evMenuOn && inEvArea(tX, tY) && ms - tDownAt >= 900) { tLong = true; openEvMenu(); }
+    } else if (tDown) {
+      if (!tUpAt) tUpAt = ms;
+      if (ms - tUpAt >= 80) {
+        tDown = false;
+        if (!tSwallow && !tLong && ms - lastTouch > 150) {
+          lastTouch = ms;
+          if (evMenuOn) { evMenuTap(tY); return; }
+          if (toastUntil && toastUndo && tY >= lcd.height() - 28) {
+            eventsUndo(); toastUntil = 0; drawPage(true); return;
+          }
+          curPage = (curPage + 1) % nPages; pageSince = ms; pauseUntil = ms + 60000;
+          drawPage(true);
+          return;
+        }
+      }
+    }
   }
+  if (evMenuOn) { if (ms - evMenuSince > 15000) { evMenuOn = false; uiBegin(); } return; }
+  if (toastUntil && (int32_t)(ms - toastUntil) > 0) { toastUntil = 0; drawPage(true); }
+  // inattivita' e notte, controllate una volta al secondo
+  static uint32_t lastBr = 0;
+  if (ms - lastBr > 1000) {
+    lastBr = ms;
+    if (!lastActivity) lastActivity = ms;
+    idleNow = cfg.disp.idle_min && ms - lastActivity > (uint32_t)cfg.disp.idle_min * 60000UL;
+    applyBright();
+  }
+  // scorrimento automatico (la pagina di stato si puo' escludere)
   if (cfg.disp.page_s && ms > pauseUntil && ms - pageSince > cfg.disp.page_s * 1000UL && nPages > 1) {
-    curPage = (curPage + 1) % nPages; pageSince = ms;
+    uint8_t nx = curPage;
+    for (int k = 0; k < nPages; k++) {
+      nx = (nx + 1) % nPages;
+      if (pages[nx].kind != PG_STATUS || cfg.disp.status_rot) break;
+    }
+    curPage = nx; pageSince = ms;
     drawPage(true);
     return;
   }

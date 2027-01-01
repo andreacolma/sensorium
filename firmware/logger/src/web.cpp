@@ -12,6 +12,8 @@
 #include "theme.h"
 #include "sems.h"
 #include "tokens.h"
+#include "events.h"
+#include "display.h"
 #include "board.h"
 #include "features.h"
 #include "version.h"
@@ -69,7 +71,7 @@ static void hState() {
   sendJson(d);
 }
 
-static void hHw() { JsonDocument d; hwToJson(d); sendJson(d); }
+static void hHw() { JsonDocument d; hwToJson(d); d["uptime"] = millis() / 1000; sendJson(d); }
 
 // --- API per le app (WiFi). Versione dell'API separata da quella del firmware: l'app si adatta a "api" e "caps".
 #define APP_API 1
@@ -86,7 +88,7 @@ static void hInfo() {
   c["log_since"] = true;     // /api/v1/log.csv?since=<epoch>
   c["history"] = true;       // /api/v1/history
   c["pair"] = true;          // /api/v1/pair + token
-  c["events"] = false;       // eventi segnati: in arrivo
+  c["events"] = true;        // /api/v1/events, /api/v1/events/mark
   c["ble"] = false;          // BLE solo sulle schede ESP32-S3
   c["sems"] = SENSORIUM_SEMS ? true : false;
   channelsToJson(d["ch"].to<JsonArray>());
@@ -125,6 +127,24 @@ static void hTokenRevoke() {
   server.send(ok ? 200 : 404, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"not found\"}");
 }
 
+// eventi segnati: elenco dei nomi e degli ultimi eventi; segnare richiede l'accesso (admin o token)
+static void hEvents() { JsonDocument d; eventsToJson(d.to<JsonObject>()); sendJson(d); }
+static void hEventMark() {
+  if (!requireAuth()) return;
+  JsonDocument in; parseBody(in);
+  int i = in["i"] | -1;
+  if (in["name"].is<const char*>()) for (int k = 0; k < EV_MAX; k++) if (!strcmp(cfg.ev.names[k], in["name"])) i = k;
+  bool ok = eventsMark(i, false);
+  server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"event\"}");
+}
+static void hBeepTest() {
+  if (!requireAuth()) return;
+  JsonDocument in; parseBody(in);
+  if (in["vol"].is<int>()) cfg.beep.vol = constrain(in["vol"].as<int>(), 0, 100);   // prova del volume (si salva con Salva)
+  boardBeep(2);
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
 // dati in tempo reale (Server-Sent Events): la connessione resta aperta e riceve un messaggio a ogni campione.
 // Il server web resta libero: si tiene una copia della connessione, il server rilascia la sua.
 #define SSE_MAX 3
@@ -139,6 +159,12 @@ static void hStream() {
           "Connection: keep-alive\r\nAccess-Control-Allow-Origin: *\r\n\r\nretry: 5000\n\n");
   c.setTimeout(1);
   sse[slot] = c;
+}
+
+void webStreamEvent(const char* name, uint32_t t) {
+  JsonDocument d; d["t"] = t; d["name"] = name;
+  String s = "event: mark\ndata: "; serializeJson(d, s); s += "\n\n";
+  for (auto& c : sse) if (c.connected() && c.print(s) != s.length()) c.stop();
 }
 
 void webStreamSample() {
@@ -191,6 +217,16 @@ static void hHistory() {
       cp.printf("{\"id\":\"%s\",\"pts\":", histChannelId(h));
       arr(h);
       cp.print('}');
+    }
+    cp.print("]");
+    // eventi segnati nelle ultime 24 h: [[epoch,"nome"],...]
+    static EvMark ev[EV_RING];
+    int ne = eventsRecent(ev, EV_RING, (last - (HIST_POINTS - 1)) * HIST_BUCKET);
+    cp.print(",\"ev\":[");
+    for (int k = 0; k < ne; k++) {
+      if (k) cp.print(',');
+      String nm = ev[k].name; nm.replace("\\", " "); nm.replace("\"", "'");
+      cp.printf("[%lu,\"%s\"]", (unsigned long)ev[k].t, nm.c_str());
     }
     cp.print("]}");
   }
@@ -354,6 +390,7 @@ static void hOtaUpload() {
   if (up.status == UPLOAD_FILE_START) {
     otaOk = server.authenticate("admin", adminPass); otaErr = otaOk ? "" : "admin password required";
     otaSize = 0; otaHeadN = 0; otaStarted = false;
+    if (otaOk) displayOtaProgress(0);
   } else if (up.status == UPLOAD_FILE_WRITE) {
     if (!otaOk) return;
     const uint8_t* b = up.buf; size_t n = up.currentSize;
@@ -367,8 +404,10 @@ static void hOtaUpload() {
       if (!otaUploadWrite(otaHead, otaHeadN)) { otaOk = false; otaErr = "write error"; return; }
       otaSize += otaHeadN;
     }
-    if (n && !otaUploadWrite(b, n)) { otaOk = false; otaErr = "write error"; return; }
+    if (n && !otaUploadWrite(b, n)) { otaOk = false; otaErr = "write error"; displayOtaProgress(-1); return; }
     otaSize += n;
+    size_t tot = server.clientContentLength();
+    if (tot > 0) displayOtaProgress((int)min<size_t>(99, otaSize * 100 / tot));
   } else if (up.status == UPLOAD_FILE_END) {
     if (!otaOk) return;
     if (!otaStarted && otaHeadN) {           // file piu' corto del buffer di controllo
@@ -376,8 +415,10 @@ static void hOtaUpload() {
       otaStarted = true; otaSize = otaHeadN;
     }
     if (!otaUploadEnd(otaErr)) otaOk = false;
+    displayOtaProgress(otaOk ? 100 : -1);
   } else if (up.status == UPLOAD_FILE_ABORTED) {
     otaUploadAbort(); otaOk = false; otaErr = "upload aborted";
+    displayOtaProgress(-1);
   }
 }
 static void hOtaDone() {
@@ -419,6 +460,9 @@ void webBegin() {
   server.on("/api/v1/apps", HTTP_GET, hTokens);
   server.on("/api/v1/apps/revoke", HTTP_POST, hTokenRevoke);
   server.on("/api/v1/stream", HTTP_GET, hStream);
+  server.on("/api/v1/events", HTTP_GET, hEvents);
+  server.on("/api/v1/events/mark", HTTP_POST, hEventMark);
+  server.on("/api/v1/beep", HTTP_POST, hBeepTest);
   server.on("/api/v1/history", HTTP_GET, hHistory);
   server.on("/api/v1/log.csv", HTTP_GET, hLogCsv);
   server.on("/api/v1/log/clear", HTTP_POST, hLogClear);

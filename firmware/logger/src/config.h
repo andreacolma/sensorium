@@ -1,5 +1,6 @@
 #pragma once
 #define WIFI_EXTRA 3
+#define EV_MAX 5
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include "theme.h"
@@ -57,8 +58,20 @@ struct Config {
   uint16_t sample_s = 2;
   uint16_t log_s = 60;
   // display
-  struct { char ctrl[10] = "auto"; uint8_t inv = 0, bgr = 0, rot = 1, page_s = 8, bright = 200, layout = 0; bool verified = false; } disp;
-  // layout: 0 = values + chart, 1 = 2 charts per page, 2 = 3 charts per page, 3 = classic (values pages, then one chart per page)
+  struct { char ctrl[10] = "auto"; uint8_t inv = 0, bgr = 0, rot = 1, page_s = 8, bright = 200, layout = 0; bool verified = false;
+           // inattivita': dopo idle_min minuti senza tocchi si spegne (idle_mode 0) o scende a idle_bright (idle_mode 1)
+           uint8_t idle_min = 0, idle_mode = 0, idle_bright = 20;
+           bool wake_alarm = true;          // si riaccende da solo (e mostra il canale) su attenzione/allarme
+           // notte: luminosita' ridotta tra night_from e night_to (ore locali)
+           bool night_on = false; uint8_t night_from = 22, night_to = 7, night_bright = 30;
+           bool status_rot = true;          // la pagina di stato entra nel giro automatico
+         } disp;
+  // layout: 0 = values + chart, 1 = 2 charts per page, 2 = 3 charts per page, 3 = classic (values pages, then one chart per page),
+  //         4 = big value (one channel per page)
+  // eventi segnati: fino a EV_MAX nomi; un GPIO per evento (segna direttamente); area di tocco sullo schermo
+  struct { char names[EV_MAX][20] = {}; int8_t gpio[EV_MAX] = { -1, -1, -1, -1, -1 }; bool area = true; } ev;
+  // bip di allarme dall'altoparlante
+  struct { bool on = false; uint8_t vol = 50; } beep;
   struct { int16_t x0 = 0, x1 = 4095, y0 = 0, y1 = 4095; bool swap = false, ok = false; uint8_t rot = 1; } touch;
   // tema colori: id di un tema predefinito oppure "custom" (usa pal)
   char theme[12] = "prezioso";

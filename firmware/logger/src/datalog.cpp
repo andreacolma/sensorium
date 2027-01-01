@@ -2,6 +2,7 @@
 #include "sensors.h"
 #include "config.h"
 #include <LittleFS.h>
+#include "events.h"
 
 static double accSum[MAX_CHANNELS];
 static uint16_t accN[MAX_CHANNELS];
@@ -23,6 +24,7 @@ static String header() {
     String n = channels[i].name; n.replace(',', ' '); n.replace(';', ' '); n.replace('"', ' ');
     h += ','; h += n; h += " ["; h += channels[i].unit; h += ']';
   }
+  h += ",event";                     // ultima colonna: eventi segnati (vuota nelle righe normali)
   return h;
 }
 
@@ -32,7 +34,7 @@ static void rotate() {
 }
 
 void logBegin() {
-  String sig = channelsSignature();
+  String sig = channelsSignature() + "|ev1";      // formato con la colonna degli eventi
   File m = LittleFS.open("/log.meta", "r");
   String old = m ? m.readString() : "";
   if (m) m.close();
@@ -93,6 +95,16 @@ void histSeed() {
       }
       p = strchr(p, ',');
     }
+    // ultima colonna (dopo l'ultima virgola): evento segnato, vuota nelle righe normali
+    {
+      const char* q = strrchr(ln.c_str(), ',');
+      if (q && q[1] && q[1] != '\r') {
+        char nm[20]; int k = 0; q++;
+        while (*q && *q != '\r' && *q != '\n' && k < 19) nm[k++] = *q++;
+        nm[k] = 0;
+        eventsSeed(ep, nm);
+      }
+    }
     rows++;
   }
   f.close();
@@ -136,6 +148,28 @@ int histGet(int h, float* out, uint32_t& lastBucket) {
   return HIST_POINTS;
 }
 
+// valore del canale h "back" intervalli da 5 min fa (0 = intervallo in corso); NaN se manca
+float histAt(int h, int back) {
+  if (h < 0 || h >= nHist || back < 0 || back >= HIST_POINTS) return NAN;
+  if (back == 0) return hN[h] ? hSum[h] / hN[h] : hist[h][HIST_POINTS - 1];
+  return hist[h][HIST_POINTS - 1 - back];
+}
+
+// minimo e massimo dall'istante "since" (epoch) a ora, dallo storico; false se non ci sono dati
+bool histMinMaxSince(int h, uint32_t since, float& mn, float& mx) {
+  if (h < 0 || h >= nHist || !histLastBucket) return false;
+  mn = INFINITY; mx = -INFINITY;
+  uint32_t b0 = since / HIST_BUCKET;
+  for (int i = 0; i < HIST_POINTS; i++) {
+    uint32_t b = histLastBucket - (HIST_POINTS - 1 - i);
+    if (b < b0) continue;
+    float v = (i == HIST_POINTS - 1 && hN[h]) ? hSum[h] / hN[h] : hist[h][i];
+    if (isnan(v)) continue;
+    mn = min(mn, v); mx = max(mx, v);
+  }
+  return mn <= mx;
+}
+
 void logAccumulate() {
   for (int i = 0; i < nChannels; i++) if (channels[i].valid) { accSum[i] += channels[i].value; accN[i]++; }
   time_t now = time(nullptr);
@@ -176,7 +210,30 @@ void logTick(time_t now) {
     if (accN[i]) f.print(accSum[i] / accN[i], channels[i].decimals + 1);
     accSum[i] = 0; accN[i] = 0;
   }
-  f.println();
+  f.println(',');
+  f.close();
+}
+
+// riga immediata per un evento segnato: valori del momento e nome dell'evento nell'ultima colonna
+void logEventRow(const char* name, uint32_t t) {
+  if (t < 1700000000) return;
+  bool isNew = !LittleFS.exists(LOG_FILE);
+  File f = LittleFS.open(LOG_FILE, FILE_APPEND);
+  if (!f) return;
+  if (isNew) f.println(header());
+  time_t ts = t;
+  struct tm tmv; localtime_r(&ts, &tmv);
+  char buf[32];
+  snprintf(buf, sizeof(buf), "%lu,%04d-%02d-%02d %02d:%02d:%02d", (unsigned long)ts, tmv.tm_year + 1900,
+           tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+  f.print(buf);
+  for (int i = 0; i < nChannels; i++) {
+    if (channels[i].cc && !channels[i].cc->log) continue;
+    f.print(',');
+    if (channels[i].valid) f.print(channels[i].value, channels[i].decimals + 1);
+  }
+  String n = name; n.replace(',', ' '); n.replace(';', ' '); n.replace('"', ' ');
+  f.print(','); f.println(n);
   f.close();
 }
 

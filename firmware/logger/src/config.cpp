@@ -101,6 +101,17 @@ void configToJson(JsonDocument& doc, bool secrets) {
   JsonObject d = doc["display"].to<JsonObject>();
   d["ctrl"] = cfg.disp.ctrl; d["inv"] = cfg.disp.inv; d["bgr"] = cfg.disp.bgr; d["rot"] = cfg.disp.rot;
   d["page_s"] = cfg.disp.page_s; d["bright"] = cfg.disp.bright; d["layout"] = cfg.disp.layout; d["verified"] = cfg.disp.verified;
+  d["idle_min"] = cfg.disp.idle_min; d["idle_mode"] = cfg.disp.idle_mode; d["idle_bright"] = cfg.disp.idle_bright;
+  d["wake_alarm"] = cfg.disp.wake_alarm; d["status_rot"] = cfg.disp.status_rot;
+  JsonObject nt = d["night"].to<JsonObject>();
+  nt["on"] = cfg.disp.night_on; nt["from"] = cfg.disp.night_from; nt["to"] = cfg.disp.night_to; nt["bright"] = cfg.disp.night_bright;
+  JsonObject ev = doc["events"].to<JsonObject>();
+  JsonArray evn = ev["names"].to<JsonArray>(); JsonArray evg = ev["gpio"].to<JsonArray>();
+  for (int k = 0; k < EV_MAX; k++) { evn.add(cfg.ev.names[k]); evg.add(cfg.ev.gpio[k]); }
+  ev["area"] = cfg.ev.area;
+  JsonArray evp = ev["pins"].to<JsonArray>();                     // pin ammessi per i pulsanti su questa scheda
+  for (int p : { 35, (int)board->led_r, (int)board->led_g, (int)board->led_b }) if (p >= 0) evp.add(p);
+  doc["beep"]["on"] = cfg.beep.on; doc["beep"]["vol"] = cfg.beep.vol;
   JsonObject t = doc["touch"].to<JsonObject>();
   t["x0"] = cfg.touch.x0; t["x1"] = cfg.touch.x1; t["y0"] = cfg.touch.y0; t["y1"] = cfg.touch.y1;
   t["swap"] = cfg.touch.swap; t["ok"] = cfg.touch.ok; t["rot"] = cfg.touch.rot;
@@ -190,8 +201,41 @@ bool configFromJson(JsonVariantConst j) {
     }
     if (d["page_s"].is<int>()) cfg.disp.page_s = constrain(d["page_s"].as<int>(), 0, 120);
     if (d["bright"].is<int>()) cfg.disp.bright = d["bright"];
-    if (d["layout"].is<int>()) cfg.disp.layout = constrain(d["layout"].as<int>(), 0, 3);
+    if (d["layout"].is<int>()) cfg.disp.layout = constrain(d["layout"].as<int>(), 0, 4);
+    if (d["idle_min"].is<int>()) cfg.disp.idle_min = constrain(d["idle_min"].as<int>(), 0, 240);
+    if (d["idle_mode"].is<int>()) cfg.disp.idle_mode = constrain(d["idle_mode"].as<int>(), 0, 1);
+    if (d["idle_bright"].is<int>()) cfg.disp.idle_bright = constrain(d["idle_bright"].as<int>(), 0, 255);
+    if (d["wake_alarm"].is<bool>()) cfg.disp.wake_alarm = d["wake_alarm"];
+    if (d["status_rot"].is<bool>()) cfg.disp.status_rot = d["status_rot"];
+    JsonVariantConst nt = d["night"];
+    if (!nt.isNull()) {
+      if (nt["on"].is<bool>()) cfg.disp.night_on = nt["on"];
+      if (nt["from"].is<int>()) cfg.disp.night_from = constrain(nt["from"].as<int>(), 0, 23);
+      if (nt["to"].is<int>()) cfg.disp.night_to = constrain(nt["to"].as<int>(), 0, 23);
+      if (nt["bright"].is<int>()) cfg.disp.night_bright = constrain(nt["bright"].as<int>(), 0, 255);
+    }
     if (d["verified"].is<bool>()) cfg.disp.verified = d["verified"];
+  }
+  JsonVariantConst ev = j["events"];
+  if (!ev.isNull()) {
+    JsonArrayConst n = ev["names"];
+    if (!n.isNull()) for (int k = 0; k < EV_MAX; k++) strlcpy(cfg.ev.names[k], k < (int)n.size() ? (n[k] | "") : "", sizeof(cfg.ev.names[k]));
+    JsonArrayConst g = ev["gpio"];
+    int8_t oldG[EV_MAX]; memcpy(oldG, cfg.ev.gpio, sizeof(oldG));
+    if (!g.isNull()) for (int k = 0; k < EV_MAX; k++) {
+      int p = k < (int)g.size() ? (g[k] | -1) : -1;
+      bool ok = p == 35 || p == board->led_r || p == board->led_g || p == board->led_b;
+      if (p == cfg.pwr_pin) ok = false;                           // gia' usato per alimentare i sensori
+      cfg.ev.gpio[k] = ok ? p : -1;
+      if (ok) for (int q = 0; q < k; q++) if (cfg.ev.gpio[q] == p) cfg.ev.gpio[k] = -1;   // un pin, un evento
+    }
+    if (ev["area"].is<bool>()) cfg.ev.area = ev["area"];
+    if (memcmp(oldG, cfg.ev.gpio, sizeof(oldG))) reboot = true;  // i pin si configurano all'avvio
+  }
+  JsonVariantConst bp = j["beep"];
+  if (!bp.isNull()) {
+    if (bp["on"].is<bool>()) cfg.beep.on = bp["on"];
+    if (bp["vol"].is<int>()) cfg.beep.vol = constrain(bp["vol"].as<int>(), 0, 100);
   }
   JsonVariantConst t = j["touch"];
   if (!t.isNull()) {

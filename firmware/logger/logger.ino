@@ -23,6 +23,7 @@
 #include "src/watchdog.h"
 #include "src/ota.h"
 #include "src/sems.h"
+#include "src/events.h"
 #include <esp_task_wdt.h>
 
 static uint32_t lastSample = 0;
@@ -64,6 +65,7 @@ void setup() {
 
   semsBegin();                            // GoodWe SEMS+, solo se attivo
   webBegin();
+  eventsBegin();
   while (millis() - splashAt < 1500) delay(20);    // il logo resta visibile almeno 1,5 s
   uiBegin();
 
@@ -77,6 +79,8 @@ void loop() {
   protoLoop();
   netLoop();
   webLoop();
+  eventsLoop();
+  boardLoop();
 
   uint32_t ms = millis();
   if (ms - lastSample >= cfg.sample_s * 1000UL) {

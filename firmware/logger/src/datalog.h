@@ -11,6 +11,7 @@ void logBegin();
 void logAccumulate();           // dopo ogni sensorsSample()
 void logTick(time_t now);       // chiamare ogni secondo
 void logClear();
+void logEventRow(const char* name, uint32_t t);   // riga con un evento segnato
 size_t logSize();
 
 // storico in RAM per grafici (display e web): 288 punti x 5 min = 24 h
@@ -24,6 +25,8 @@ const char* histChannelId(int h);
 int  histGet(int h, float* out, uint32_t& lastBucket);
 void histRebuild();              // dopo sensorsBuild()
 void histSeed();                 // ricarica le ultime 24 h dal CSV (all'avvio)
+float histAt(int h, int back);   // valore di "back" intervalli fa (0 = in corso)
+bool histMinMaxSince(int h, uint32_t since, float& mn, float& mx);
 
 // copia del file con conversione per Excel italiano (; e virgola decimale)
 bool logStream(Print& out, bool old, bool excel);

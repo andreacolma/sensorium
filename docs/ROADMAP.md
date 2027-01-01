@@ -22,53 +22,36 @@ in the installer, display flicker fix (changed parts drawn off-screen and pushed
 one go). BOOT held 6 s still starts the touch calibration on the device.
 Note for upgrades: the device network (AP) now has its own password, shown on the
 setup screen, with BOOT and in the summary.
-Fixed after v0.5.0 (in the next build): on the BOOT access screen the "admin password
-required" line wraps instead of being cut off.
+Done in v0.6.0: display idle (off or dimmed after N minutes, first touch or BOOT
+only wakes, optional wake on warning/alarm jumping to that channel's page), night
+brightness by time window, trend arrow and today's min/max on the value tiles,
+"one big value per page" layout, status page can be left out of the rotation,
+progress bar on the display during web OTA updates, optional alarm beep with
+volume and test button, event marks (up to 5 names; one GPIO button per event marks
+it directly; optional "!" touch area with list and 10 s undo; log column "event";
+dashed marks on the display and web charts; recent events on the dashboard; API),
+web page title and favicon with device name and palette, "?" help on the less
+obvious settings, "waiting" and "device not reachable" placeholders, uptime in
+About, companion apps phase 1 (below), the BOOT access screen text wraps.
+Note for upgrades: the log gets a new last column "event", so the current log
+moves once to the archive at the first start.
+Still open from the experience list: "?" help on gain/offset, thresholds and
+watchdog; credits and project link in About.
 
-- Display idle: after N minutes without touches (0 = never) the backlight goes
-  off or down to a set % (choice: off / dim to X%). The first touch only wakes
-  the display, it does not change page; BOOT also wakes it. Decided: option
-  "wake on warning/alarm" (the display turns on by itself and shows the page with
-  that channel when a channel enters warning or alarm). Settings in the web
-  page (Display) and in the installer presets. Page lock already exists:
-  "Page every (s)" = 0 keeps the current page (touch still changes it)
+- Not doing: tap ripple (MCU load), animated boot (memory, boots in a moment),
+  installable web app (native apps planned), chart image download (in the apps),
+  use-case icons (image memory taken from the log), hidden tribute (only if
+  agreed with the band). Events: a GPIO never opens a list to be confirmed on the
+  touch screen (one GPIO per event instead), at least for now
 
-- Experience details (decided 2026-12-31):
-  - display: trend arrow next to each value (last 10-15 min); today's min/max
-    under the value; "big value" page (one channel full screen); night dimming
-    by time window (useful on boards without a light sensor); progress bar on
-    the display during web OTA updates (no other toasts)
-  - status page can be left out of the page rotation (option)
-  - web page: title and favicon with the device name and palette; "?" help next
-    to the less obvious settings (gain/offset, thresholds, watchdog...); clear
-    placeholders ("waiting for the first data", "device not reachable for 2 min");
-    "About" section (version, uptime, credits, link to the project page)
-  - alarm beep from the speaker: optional, adjustable volume
-  - event marks: up to 5 events with custom names, edited in the web page
-    (e.g. "window opened", "resin changed", "photo"). When at least one event is
-    defined, a marked touch area appears in a corner of every page (an "!" in a
-    circle, drawn with lines: no image in memory); a press of about 1 s there
-    opens the list of the named events as big buttons (cancel included); with a
-    single event defined it marks it directly. Touches elsewhere work as usual.
-    Optional external button on a free GPIO (e.g. IO35 on the E32R28T port or
-    on the CYD): a press does the same as the touch area. The on-screen area is
-    a separate option: with a GPIO button it can be turned off (marks only from
-    the button), so the screen stays clean. A short confirmation
-    on screen with "undo" for 10 s. The mark is written in the log (CSV column
-    "event") and drawn as a vertical line on the display and web charts; also
-    from the web page/API and, later, from the apps and external buttons (same
-    idea as "mark" on the dive recorder)
-  - not doing: tap ripple (MCU load), animated boot (memory, boots in a moment),
-    installable web app (native apps planned), chart image download (in the apps),
-    use-case icons (image memory taken from the log), hidden tribute (only if
-    agreed with the band)
-
-- Companion apps, phase 1 (in the sources, next build): mDNS discovery with TXT
+- Companion apps, phase 1 (done in v0.6.0): mDNS discovery with TXT
   records, /api/v1/info with API version and capabilities, pairing with the admin
   password -> per-app token (max 4, revocable in the web page), live stream
-  (Server-Sent Events), incremental log sync (?since=epoch). See docs/APP-API.md.
+  (Server-Sent Events, also "mark" events), incremental log sync (?since=epoch),
+  event marks (/api/v1/events). See docs/APP-API.md.
   Decided: BLE only on ESP32-S3 boards; classic ESP32 boards use WiFi only.
-  Event marks API when the events are implemented
+- Companion apps, phase 2: Flutter app (iOS + Android, repo sensorium-app) after
+  the user test of v0.6.0
 - WebSocket live stream (in addition to REST; SSE already covers the apps)
 - MQTT + Home Assistant discovery
 - Signed OTA (manual upload from the web page exists since v0.3.2, unsigned), online update, daily update check with privacy-friendly install counting (no IDs)

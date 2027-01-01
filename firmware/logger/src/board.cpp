@@ -11,7 +11,8 @@ const BoardProfile BOARD_CYD28 = {
   34,
   27, 22,
   0,
-  -1, -1
+  -1, -1,
+  26
 };
 
 // LCDWiki E32R28T / E32R28T-1 (PCB arancione, USB-C, ESP32-32E): stesso display e touch del CYD,
@@ -26,7 +27,8 @@ const BoardProfile BOARD_E32R28T = {
   -1,
   27, 18,
   0,
-  4, 34
+  4, 34,
+  26
 };
 
 const BoardProfile* const BOARDS[] = { &BOARD_CYD28, &BOARD_E32R28T };
@@ -41,10 +43,35 @@ bool boardSelect(const char* id) {
 
 bool boardHasLdr() { return board->ldr >= 0 && cfg.ldr_ok; }
 
+// --- bip: onda quadra a 2,7 kHz sull'uscita audio; il volume regola il duty (0-50%)
+static uint8_t beepLeft = 0;
+static bool beepOn = false, spkReady = false;
+static uint32_t beepAt = 0;
+static void spk(bool on) {
+  if (board->spk < 0) return;
+  if (!spkReady) { ledcAttach(board->spk, 2700, 8); spkReady = true; }
+  if (board->amp_en >= 0) digitalWrite(board->amp_en, on ? LOW : HIGH);
+  ledcWrite(board->spk, on ? (uint32_t)cfg.beep.vol * 128 / 100 : 0);
+}
+void boardBeep(uint8_t n) { if (board->spk < 0 || !n) return; beepLeft = n; beepOn = true; beepAt = millis(); spk(true); }
+void boardLoop() {
+  if (!beepLeft) return;
+  uint32_t ms = millis();
+  if (beepOn && ms - beepAt >= 90) { spk(false); beepOn = false; beepAt = ms; if (--beepLeft == 0) return; }
+  else if (!beepOn && ms - beepAt >= 110) { spk(true); beepOn = true; beepAt = ms; }
+}
+
+// un pin del LED e' libero se non serve ad alimentare i sensori o a un pulsante evento
+static bool ledFree(int pin) {
+  if (pin < 0 || cfg.pwr_pin == pin) return false;
+  for (int k = 0; k < EV_MAX; k++) if (cfg.ev.gpio[k] == pin) return false;
+  return true;
+}
+
 void boardBegin() {
-  if (cfg.pwr_pin != board->led_r) pinMode(board->led_r, OUTPUT);
-  if (cfg.pwr_pin != board->led_g) pinMode(board->led_g, OUTPUT);
-  if (cfg.pwr_pin != board->led_b) pinMode(board->led_b, OUTPUT);
+  if (ledFree(board->led_r)) pinMode(board->led_r, OUTPUT);
+  if (ledFree(board->led_g)) pinMode(board->led_g, OUTPUT);
+  if (ledFree(board->led_b)) pinMode(board->led_b, OUTPUT);
   ledSet(false, false, false);
   pinMode(board->tp_clk, OUTPUT); pinMode(board->tp_mosi, OUTPUT);
   pinMode(board->tp_cs, OUTPUT);  digitalWrite(board->tp_cs, HIGH);
@@ -67,9 +94,9 @@ const char* boardPowerPinNote(int pin) {
 }
 
 void ledSet(bool r, bool g, bool b) {
-  if (cfg.pwr_pin != board->led_r) digitalWrite(board->led_r, r ? LOW : HIGH);
-  if (cfg.pwr_pin != board->led_g) digitalWrite(board->led_g, g ? LOW : HIGH);
-  if (cfg.pwr_pin != board->led_b) digitalWrite(board->led_b, b ? LOW : HIGH);
+  if (ledFree(board->led_r)) digitalWrite(board->led_r, r ? LOW : HIGH);
+  if (ledFree(board->led_g)) digitalWrite(board->led_g, g ? LOW : HIGH);
+  if (ledFree(board->led_b)) digitalWrite(board->led_b, b ? LOW : HIGH);
 }
 
 int ldrRead() {

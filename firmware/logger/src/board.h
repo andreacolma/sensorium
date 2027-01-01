@@ -18,6 +18,7 @@ struct BoardProfile {
   int8_t boot_btn;
   int8_t amp_en;                       // abilitazione amplificatore audio (attiva bassa), -1 = assente
   int8_t batt;                         // ADC tensione batteria, -1 = assente
+  int8_t spk;                          // uscita altoparlante (PWM verso l'amplificatore), -1 = assente
 };
 
 extern const BoardProfile BOARD_CYD28;
@@ -29,6 +30,9 @@ extern const int BOARD_COUNT;
 // sceglie il profilo per id; false (e profilo invariato) se l'id non esiste
 bool boardSelect(const char* id);
 bool boardHasLdr();
+// bip non bloccanti: n impulsi brevi con il volume della configurazione (boardLoop li porta avanti)
+void boardBeep(uint8_t n);
+void boardLoop();
 
 void boardBegin();
 // pin utilizzabili per alimentare i sensori su questa scheda (LED RGB, TX seriale)

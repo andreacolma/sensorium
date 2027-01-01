@@ -28,3 +28,5 @@ void uiBegin();
 void uiLoop();                       // chiamare spesso; gestisce pagine, touch, aggiornamenti
 void uiNotifyData();                 // nuovi valori disponibili
 void uiNotifyGraph();                // nuovo punto nello storico
+void uiEventMarked(const char* name, bool undoable);   // conferma a schermo di un evento segnato
+void displayOtaProgress(int pct);    // barra di avanzamento dell'aggiornamento (0-100; -1 = fine/errore)
